@@ -28,6 +28,16 @@
 #'
 #' @export
 mocus_rcpp <- function(data) {
+  out <- mocus_rcpp_ids(data)
+
+  # Decode integer IDs -> event name strings
+  lapply(out$raw, function(ids) out$tokens[ids])
+}
+
+# The MOCUS expansion in C++, returning the raw products as integer token ids
+# (`raw`) and the token names they index (`tokens`), so concentrate() can
+# absorb them without decoding every product to strings.
+mocus_rcpp_ids <- function(data) {
   if (!exists("mocus_cpp_impl", mode = "function")) {
     stop(
       "mocus_cpp_impl() is not available. ",
@@ -77,8 +87,7 @@ mocus_rcpp <- function(data) {
     top_id = top_id
   )
 
-  # 6. Decode integer IDs -> event name strings
-  lapply(raw, function(ids) id2tok[ids])
+  list(raw = raw, tokens = id2tok)
 }
 
 #' @rdname mocus_rcpp

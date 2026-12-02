@@ -52,9 +52,13 @@
 concentrate = function(data, method = c("mocus_rcpp", "mocus_r", "mocus_original")){
   method = match.arg(method)
 
+  if (method == "mocus_rcpp") {
+    out = mocus_rcpp_ids(data)
+    return(absorb_ids(unlist(out$raw, use.names = FALSE), lengths(out$raw), out$tokens))
+  }
+
   output = switch(
     method,
-    mocus_rcpp = data %>% mocus_rcpp(),
     mocus_r = data %>% mocus_r(),
     mocus_original = mocus(data, method = "mocus_original")
   )
@@ -66,19 +70,25 @@ concentrate = function(data, method = c("mocus_rcpp", "mocus_r", "mocus_original
 # events, so dropping duplicates and supersets gives the minimal sum of
 # products. Order: fewest events first, then by sorted event position.
 absorb_cutsets = function(products) {
-  events = sort(unique(unlist(products)))
-  idx = lapply(products, function(p) sort(unique(match(p, events))))
-  idx = idx[!duplicated(vapply(idx, paste, character(1), collapse = ","))]
-  if (length(idx) == 0L) {
+  labels = unique(unlist(products, use.names = FALSE))
+  absorb_ids(match(unlist(products, use.names = FALSE), labels), lengths(products), labels)
+}
+
+# Absorption on integer-coded products: `flat` holds every product's indices
+# into `labels`, one after another, and `lens` each product's length. The
+# compiled routine returns the minimal sets; this orders and pastes them.
+absorb_ids = function(flat, lens, labels) {
+  if (length(lens) == 0L) {
     return(character(0))
   }
-  keep = vapply(
-    seq_along(idx),
-    function(i) !any(vapply(idx[-i], function(o) all(o %in% idx[[i]]), logical(1))),
-    logical(1)
-  )
-  idx = idx[keep]
+  mins = absorb_cpp_impl(as.integer(flat), as.integer(lens), length(labels))
+  events = sort(labels[unique(flat)])
+  pos = match(labels, events)
+  idx = lapply(mins, function(x) sort(pos[x]))
   n = lengths(idx)
+  if (max(n) == 0L) {
+    return(rep("", length(idx)))
+  }
   cols = lapply(seq_len(max(n)), function(k) vapply(idx, function(x) x[k], numeric(1)))
   idx = idx[do.call(order, c(list(n), cols))]
   vapply(idx, function(x) paste(events[x], collapse = "*"), character(1))

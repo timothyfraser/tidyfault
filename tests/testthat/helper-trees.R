@@ -48,3 +48,45 @@ it_security_rates <- function() {
   r <- it_security_outcomes_rates
   tibble::as_tibble(as.list(stats::setNames(r$lambda, r$event)))
 }
+
+# The original pure-R absorption, kept as the reference that the compiled
+# absorb_cutsets() must match: drop duplicates and supersets, fewest events
+# first, then by sorted event position.
+absorb_reference <- function(products) {
+  events <- sort(unique(unlist(products)))
+  idx <- lapply(products, function(p) sort(unique(match(p, events))))
+  idx <- idx[!duplicated(vapply(idx, paste, character(1), collapse = ","))]
+  if (length(idx) == 0L) {
+    return(character(0))
+  }
+  keep <- vapply(
+    seq_along(idx),
+    function(i) !any(vapply(idx[-i], function(o) all(o %in% idx[[i]]), logical(1))),
+    logical(1)
+  )
+  idx <- idx[keep]
+  n <- lengths(idx)
+  cols <- lapply(seq_len(max(n)), function(k) vapply(idx, function(x) x[k], numeric(1)))
+  idx <- idx[do.call(order, c(list(n), cols))]
+  vapply(idx, function(x) paste(events[x], collapse = "*"), character(1))
+}
+
+# An AND gate over `n_or` OR gates, each over its own `per_or` basic events:
+# per_or^n_or minimal cut sets of n_or events each.
+and_of_ors_tree <- function(n_or = 5L, per_or = 4L) {
+  n_basic <- n_or * per_or
+  event <- c("T", "G0", paste0("G", seq_len(n_or)), paste0("E", seq_len(n_basic)))
+  type <- c("top", "and", rep("or", n_or), rep("not", n_basic))
+  nodes <- tibble::tibble(
+    id = seq_along(event),
+    event = event,
+    type = factor(type, levels = c("top", "and", "or", "not"))
+  )
+  or_ids <- 2L + seq_len(n_or)
+  basic_ids <- 2L + n_or + seq_len(n_basic)
+  edges <- tibble::tibble(
+    from = c(1L, rep(2L, n_or), rep(or_ids, each = per_or)),
+    to = c(2L, or_ids, basic_ids)
+  )
+  list(nodes = nodes, edges = edges)
+}

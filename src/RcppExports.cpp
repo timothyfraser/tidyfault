@@ -10,6 +10,19 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// absorb_cpp_impl
+List absorb_cpp_impl(IntegerVector flat, IntegerVector lens, int n_events);
+RcppExport SEXP _tidyfault_absorb_cpp_impl(SEXP flatSEXP, SEXP lensSEXP, SEXP n_eventsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type flat(flatSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lens(lensSEXP);
+    Rcpp::traits::input_parameter< int >::type n_events(n_eventsSEXP);
+    rcpp_result_gen = Rcpp::wrap(absorb_cpp_impl(flat, lens, n_events));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mocus_cpp_impl
 List mocus_cpp_impl(IntegerVector gate_ids, IntegerVector gate_types, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, int top_id);
 RcppExport SEXP _tidyfault_mocus_cpp_impl(SEXP gate_idsSEXP, SEXP gate_typesSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP top_idSEXP) {
@@ -41,6 +54,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_tidyfault_absorb_cpp_impl", (DL_FUNC) &_tidyfault_absorb_cpp_impl, 3},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},
     {"_tidyfault_quantify_prob_cpp_impl", (DL_FUNC) &_tidyfault_quantify_prob_cpp_impl, 3},
     {NULL, NULL, 0}
