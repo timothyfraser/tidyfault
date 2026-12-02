@@ -50,7 +50,13 @@ probabilistic fault tree evaluation:
 \item \strong{Binary evaluation} (\code{prob = FALSE}): evaluates whether
 the top event occurs given binary event states.
 \item \strong{Probabilistic evaluation} (\code{prob = TRUE}): computes the
-top event failure probability from basic event failure probabilities.
+exact top event failure probability from basic event failure
+probabilities. In fast mode it applies the tree's formula to the
+probability columns directly (AND multiplies, OR is one minus the
+product of complements), splitting on any basic event that appears more
+than once, so no truth table is built; see
+\code{\link{quantify_prob_fast}}. Legacy mode sums the failing rows of
+the full truth table.
 \item \strong{Fast mode} (\code{fast = TRUE}): uses optimized paths for
 larger scenario batches while preserving output semantics.
 \item \strong{Legacy mode} (\code{fast = FALSE}): uses the original

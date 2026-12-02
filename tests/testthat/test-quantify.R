@@ -96,3 +96,67 @@ test_that("quantify fast flag dispatches consistently", {
     quantify(f, batch_pr, prob = TRUE, fast = FALSE)
   )
 })
+
+test_that("direct probability matches the truth table on the bundled trees", {
+  trees <- list(
+    list(fakenodes, fakeedges), list(db_nodes, db_edges),
+    list(ai_nodes, ai_edges), list(security_nodes, security_edges),
+    list(it_security_nodes, it_security_edges), list(breach_nodes, breach_edges)
+  )
+  for (tr in trees) {
+    f <- curate(tr[[1]], tr[[2]]) %>% equate() %>% formulate()
+    fa <- formalArgs(f)
+    set.seed(1)
+    P <- as.data.frame(setNames(lapply(fa, function(.) runif(200L, 0, 0.6)), fa))
+    expect_equal(quantify(f, P, prob = TRUE), quantify_prob(f, P))
+  }
+})
+
+test_that("direct probability matches the truth table with repeated events", {
+  set.seed(30)
+  for (r in 1:100) {
+    f <- random_formula(sample(3:12, 1L))
+    fa <- formalArgs(f)
+    P <- matrix(runif(6L * length(fa)), 6L, dimnames = list(NULL, fa))
+    P[2L, ] <- 0
+    P[3L, ] <- 1
+    P[4L, 1L] <- 0
+    P[5L, 1L] <- 1
+    P[6L, 1L] <- NA
+    expect_equal(quantify_prob_fast(f, P), quantify_prob(f, as.data.frame(P)))
+  }
+})
+
+test_that("direct probability handles shared events and wide gates", {
+  f <- function(A, B, C) ((A * B) + (A * C))
+  expect_equal(quantify(f, c(A = 0.5, B = 0.5, C = 0.5), prob = TRUE), 0.375)
+
+  tr <- and_of_ors_tree(5L, 5L)
+  f <- curate(tr$nodes, tr$edges) %>% equate() %>% formulate()
+  p <- 0.1
+  expect_equal(
+    quantify(f, rep(p, 25L), prob = TRUE),
+    (1 - (1 - p)^5)^5
+  )
+})
+
+test_that("an unrecognised formula uses the truth table", {
+  f <- function(A, B) as.numeric(A + B >= 1)
+  expect_null(quantify_prob_direct(f, matrix(0.5, 1L, 2L)))
+  expect_equal(quantify(f, c(0.2, 0.3), prob = TRUE), 1 - 0.8 * 0.7)
+})
+
+test_that("the split cap falls back on small trees and stops on large ones", {
+  old <- options(tidyfault.max_splits = 0L)
+  on.exit(options(old), add = TRUE)
+  f <- function(A, B, C) ((A * B) + (A * C))
+  expect_equal(quantify(f, c(0.5, 0.5, 0.5), prob = TRUE), 0.375)
+
+  tr <- and_of_ors_tree(3L, 7L)
+  f <- curate(tr$nodes, tr$edges) %>% equate() %>% formulate()
+  g <- eval(call("function", formals(f), call("*", body(f), as.name(formalArgs(f)[1L]))))
+  expect_error(
+    quantify(g, rep(0.1, 21L), prob = TRUE),
+    "too many repeated basic events"
+  )
+})

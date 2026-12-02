@@ -2,6 +2,8 @@
 
 * `concentrate()` is much faster on trees with many cut sets: duplicate and superset cut sets are now removed in compiled code using bit sets, so a tree with 1,024 minimal cut sets takes a fraction of a second instead of seconds, and trees with hundreds of thousands of MOCUS products now finish; the results are unchanged, and long runs can be interrupted.
 
+* `quantify()` with `prob = TRUE` (and so `quantify_if()`, `quantify_when()` and `quantify_ci()`) no longer builds the full truth table: it applies the tree's formula to the probability columns directly, AND as a product and OR as one minus the product of complements, and splits on any basic event that appears more than once, so the exact probability of a tree with hundreds of basic events takes a fraction of a second instead of running out of memory beyond about 22 events; the results are unchanged.
+
 # tidyfault 0.1.0
 
 * First CRAN release.
