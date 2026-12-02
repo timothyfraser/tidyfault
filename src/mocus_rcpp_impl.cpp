@@ -43,7 +43,9 @@ List mocus_cpp_impl(IntegerVector gate_ids,
   std::vector<std::vector<int>> results;
   results.reserve(512);
 
+  long iter = 0;
   while (!queue.empty()) {
+    if ((++iter & 0xFFFF) == 0) checkUserInterrupt();
     std::vector<int> cutset = std::move(queue.front());
     queue.pop_front();
 

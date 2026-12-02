@@ -1,3 +1,7 @@
+# tidyfault (development version)
+
+* `concentrate()` is much faster on trees with many cut sets: duplicate and superset cut sets are now removed in compiled code using bit sets, so a tree with 1,024 minimal cut sets takes a fraction of a second instead of seconds, and trees with hundreds of thousands of MOCUS products now finish; the results are unchanged, and long runs can be interrupted.
+
 # tidyfault 0.1.0
 
 * First CRAN release.

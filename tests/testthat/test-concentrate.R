@@ -71,3 +71,44 @@ test_that("absorption drops duplicates and supersets and orders cutsets", {
   )
   expect_identical(tidyfault:::absorb_cutsets(list()), character(0))
 })
+
+test_that("compiled absorption matches the reference on bundled trees", {
+  sets <- list(
+    c("fakenodes", "fakeedges"), c("breach_nodes", "breach_edges"),
+    c("ai_nodes", "ai_edges"), c("db_nodes", "db_edges"),
+    c("security_nodes", "security_edges"),
+    c("it_security_nodes", "it_security_edges")
+  )
+  for (s in sets) {
+    e <- new.env()
+    data(list = s, package = "tidyfault", envir = e)
+    products <- mocus_rcpp(curate(e[[s[1]]], e[[s[2]]]))
+    expect_identical(tidyfault:::absorb_cutsets(products), absorb_reference(products))
+  }
+})
+
+test_that("compiled absorption matches the reference on random trees", {
+  for (seed in 1:30) {
+    sim <- simulate(n_gates = 2L + seed %% 5L, n_basic = 6L + seed %% 9L, seed = seed)
+    gates <- curate(sim$nodes, sim$edges)
+    products <- mocus_rcpp(gates)
+    expected <- absorb_reference(products)
+    expect_identical(concentrate(gates), expected)
+    expect_identical(concentrate(gates, "mocus_r"), expected)
+    expect_identical(concentrate(gates, "mocus_original"), expected)
+  }
+})
+
+test_that("absorption handles a repeated event", {
+  products <- list(c("A", "B", "A"), c("B", "A"), c("A", "C", "B"), c("C", "C"))
+  expect_identical(tidyfault:::absorb_cutsets(products), c("C", "A*B"))
+  expect_identical(tidyfault:::absorb_cutsets(products), absorb_reference(products))
+})
+
+test_that("an AND of five 4-event OR gates has 1,024 cut sets", {
+  tree <- and_of_ors_tree(5L, 4L)
+  gates <- curate(tree$nodes, tree$edges)
+  cuts <- concentrate(gates)
+  expect_length(cuts, 1024L)
+  expect_identical(concentrate(gates, "mocus_r"), cuts)
+})
