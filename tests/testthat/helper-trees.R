@@ -90,3 +90,22 @@ and_of_ors_tree <- function(n_or = 5L, per_or = 4L) {
   )
   list(nodes = nodes, edges = edges)
 }
+
+# A random formula over `n_events` basic events (A, B, ...), written the way
+# formulate() writes one: parentheses, `+` for OR, `*` for AND. Events may
+# repeat; every event appears at least once.
+random_formula <- function(n_events) {
+  events <- LETTERS[seq_len(n_events)]
+  leaves <- c(events, sample(events, sample(1:n_events, 1L), replace = TRUE))
+  leaves <- sample(leaves)
+  build <- function(x) {
+    if (length(x) == 1L) {
+      return(x)
+    }
+    cut <- sample(seq_len(length(x) - 1L), 1L)
+    op <- sample(c(" + ", " * "), 1L)
+    paste0("(", build(x[seq_len(cut)]), op, build(x[-seq_len(cut)]), ")")
+  }
+  args <- stats::setNames(rep(list(quote(expr = )), n_events), events)
+  as.function(c(args, str2lang(build(leaves))))
+}
