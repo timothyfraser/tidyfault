@@ -1,6 +1,7 @@
 """R's quantify_prob(): exact top-event probability from basic-event
-probabilities, summed over the failing rows of calculate()'s truth table
-(independent basic events)."""
+probabilities (independent basic events). Without a ``truth_table`` the tree's
+formula is evaluated directly (see ``_prob_direct``); with one, the failing rows
+of calculate()'s truth table are summed."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from . import _prob_direct
 from .calculate import calculate
 from .formulate import formal_args
 
@@ -24,6 +26,20 @@ def _check_tt(truth_table, fargs):
     if not all(a in cols for a in fargs) or "outcome" not in truth_table.columns:
         raise ValueError("truth_table must contain columns for each basic event and 'outcome'.")
     return cols
+
+
+def _direct(f, fargs, P):
+    """Formula-based probabilities (one per row of P), or None to use the truth
+    table. Past the split cap: truth table at 20 events or fewer, else an error."""
+    try:
+        return _prob_direct.prob_direct(f, fargs, P)
+    except _prob_direct.TooManySplits:
+        if len(fargs) > 20:
+            raise ValueError(
+                "The tree has too many repeated basic events for the exact probability method: "
+                f"more than {_prob_direct.MAX_SPLITS} splits were needed for its {len(fargs)} basic "
+                f"events, and the truth table would need 2^{len(fargs)} rows.") from None
+        return None
 
 
 def quantify_prob(f, newdata, truth_table=None):
@@ -62,6 +78,9 @@ def quantify_prob(f, newdata, truth_table=None):
         if ((p < 0) | (p > 1)).any():
             warnings.warn("Some newdata values are outside [0, 1]; result may not be a valid probability.")
         if truth_table is None:
+            direct = _direct(f, fargs, p.reindex(fargs).to_numpy(dtype=float)[None, :])
+            if direct is not None:
+                return float(direct[0])
             truth_table = calculate(f)
         cols = _check_tt(truth_table, fargs)
         P = p.reindex(cols).to_numpy(dtype=float)[None, :]
@@ -75,6 +94,9 @@ def quantify_prob(f, newdata, truth_table=None):
     if ((P < 0) | (P > 1)).any():
         warnings.warn("Some newdata values are outside [0, 1]; results may not be valid probabilities.")
     if truth_table is None:
+        direct = _direct(f, fargs, P)
+        if direct is not None:
+            return direct
         truth_table = calculate(f)
     _check_tt(truth_table, fargs)
     rows = _row_probs(truth_table[fargs].to_numpy(dtype=float), P)
