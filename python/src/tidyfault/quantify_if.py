@@ -9,7 +9,8 @@ import pandas as pd
 
 from ._values import is_one_row_like, one_row_values
 from .formulate import formal_args
-from .quantify import quantify
+from .calculate import calculate
+from .quantify_prob import quantify_prob
 from .quantify_ci import quantify_ci
 
 
@@ -148,7 +149,11 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     if time is not None:
         m = -np.expm1(-m * time)   # R's pexp(time, rate)
 
-    p = np.atleast_1d(quantify(f, newdata=pd.DataFrame(m, columns=cols), prob=True)).astype(float)
+    # Events whose what-ifs tie exactly are ordered by last-digit rounding, which
+    # differs between summation orders. Small trees keep the truth-table sum, so
+    # tied events rank as they always have; larger trees use the formula.
+    tt = calculate(f) if len(formal_args(f)) <= 16 else None
+    p = np.atleast_1d(quantify_prob(f, pd.DataFrame(m, columns=cols), truth_table=tt)).astype(float)
     baseline = p[0]
     out = pd.DataFrame({
         "event": events,

@@ -10,12 +10,50 @@ from .mocus import METHODS, _mocus
 
 
 def _minimal(cutsets):
-    sets = []
+    """Drop duplicate and superset cut sets. Each set is a Python int used as a
+    bit set (one bit per event); sets are visited fewest events first, and a
+    candidate is tested only against kept sets that share one of its events
+    (kept sets are indexed by their lowest event, and only smaller sets are tested)."""
+    bit = {}
+    masks = {}
     for cs in cutsets:
-        s = frozenset(cs)
-        if s not in sets:
-            sets.append(s)
-    return [s for s in sets if not any(o < s for o in sets)]
+        m = 0
+        for e in cs:
+            m |= bit.setdefault(e, 1 << len(bit))
+        masks[m] = None  # a dict drops duplicates, keeping first-seen order
+    ordered = sorted(masks, key=int.bit_count)  # stable: ties stay in first-seen order
+    holders = {}  # lowest event bit -> kept masks whose lowest event it is
+    kept = []
+    pending, size = [], -1  # kept sets of the current size, indexed once it ends
+    for m in ordered + [None]:
+        n = -1 if m is None else m.bit_count()
+        if n != size:  # sets of equal size cannot absorb each other
+            for k in pending:
+                holders.setdefault(k & -k, []).append(k)
+            pending, size = [], n
+        if m is None:
+            break
+        t, absorbed = m, False
+        while t and not absorbed:
+            low = t & -t
+            t ^= low
+            for k in holders.get(low, ()):
+                if k & ~m == 0:  # k is a subset of m
+                    absorbed = True
+                    break
+        if not absorbed:
+            kept.append(m)
+            pending.append(m)
+    names = {b: e for e, b in bit.items()}
+    out = []
+    for m in kept:
+        evs, t = [], m
+        while t:
+            low = t & -t
+            t ^= low
+            evs.append(names[low])
+        out.append(frozenset(evs))
+    return out
 
 
 def concentrate(data, method="mocus_rcpp"):
