@@ -134,7 +134,8 @@ quantify_importance = function(f, data, time = NULL, events = NULL, ci = FALSE,
       out[[paste0(m, "_upper")]] = q[2, ]
     }
   }
-  out[order(-out$birnbaum, out$event, method = "radix"), , drop = FALSE]
+  # Ten digits, so that exact ties are not ordered by rounding in the last one
+  out[order(-signif(out$birnbaum, 10), out$event, method = "radix"), , drop = FALSE]
 }
 
 measure_names = c("birnbaum", "criticality", "fussell_vesely", "raw", "rrw")

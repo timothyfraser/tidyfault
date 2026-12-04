@@ -7,12 +7,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ._values import is_one_row_like, one_row_values
+from ._values import is_one_row_like, one_row_values, signif
 from .formulate import formal_args
 from ._event_spec import event_spec, is_event_table, spec_scenarios
-from ._sim_engine import cell_probs, check_ci_args, run_draws, spec_point
-from .calculate import calculate
-from .quantify_prob import quantify_prob
+from ._sim_engine import check_ci_args, run_draws, spec_point
 
 
 def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=0.2, level=0.90,
@@ -157,15 +155,7 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     if ci:
         check_ci_args(n, cv, level, seed)
         interval = run_draws(f, spec, n=n, cv=cv, seed=seed, summarise=True, level=level)
-    # Events whose what-ifs tie exactly are ordered by last-digit rounding, which
-    # differs between summation orders, and R's stored order comes from the truth
-    # table sum. Small trees keep that sum; larger trees use the formula.
-    if len(fargs) <= 16:
-        P = cell_probs(spec, np.arange(len(spec["row"])), np.ones((1, len(spec["events"]))))
-        p = np.atleast_1d(quantify_prob(f, pd.DataFrame(P, columns=spec["events"]),
-                                        truth_table=calculate(f))).astype(float)
-    else:
-        p = spec_point(f, spec)
+    p = spec_point(f, spec)
     baseline = p[0]
     out = pd.DataFrame({
         "event": events,
@@ -177,4 +167,5 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     if ci:
         out["lower"] = interval["lower"].to_numpy()[1:]
         out["upper"] = interval["upper"].to_numpy()[1:]
-    return out.sort_values("pct_change", kind="stable").reset_index(drop=True)
+    # Ten digits, so that exact ties are not ordered by rounding in the last one
+    return out.iloc[np.argsort(signif(out["p_top"], 10), kind="stable")].reset_index(drop=True)

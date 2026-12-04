@@ -9,6 +9,7 @@ import pandas as pd
 from . import _sim_engine
 from ._event_spec import event_spec
 from ._sim_engine import cell_probs, check_ci_args, evaluate
+from ._values import signif
 
 MEASURES = ("birnbaum", "criticality", "fussell_vesely", "raw", "rrw")
 
@@ -143,5 +144,5 @@ def quantify_importance(f, data, time=None, events=None, ci=False, n=1000, cv=0.
                 if x.size:
                     lo[j], hi[j] = np.quantile(x, probs[0]), np.quantile(x, probs[1])
             out[m + "_lower"], out[m + "_upper"] = lo, hi
-    order = np.lexsort((out["event"].to_numpy(dtype=object), -out["birnbaum"].to_numpy()))
+    order = np.lexsort((out["event"].to_numpy(dtype=object), -signif(out["birnbaum"], 10)))
     return out.iloc[order].reset_index(drop=True)

@@ -187,7 +187,8 @@ quantify_if = function(f, data, cut = 0.05, time = NULL, events = NULL, ci = FAL
     out$lower = interval$lower[-1]
     out$upper = interval$upper[-1]
   }
-  out[order(out$pct_change, method = "radix"), , drop = FALSE]
+  # Ten digits, so that exact ties are not ordered by rounding in the last one
+  out[order(signif(out$p_top, 10), method = "radix"), , drop = FALSE]
 }
 
 # One row of named, finite numbers from a one-row data frame or a named numeric
