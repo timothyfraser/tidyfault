@@ -110,7 +110,7 @@ prob_direct_prob = function(node, P, state) {
   vars = prob_direct_vars(node)
   if (!anyDuplicated(vars)) return(prob_direct_eval(node, P))
 
-  key = prob_direct_key(node)
+  key = rlang::hash(prob_direct_key(node))
   hit = state$cache[[key]]
   if (!is.null(hit)) return(hit)
 
@@ -153,8 +153,10 @@ quantify_prob_direct = function(f, P,
   fargs = formalArgs(f)
   tree = prob_direct_parse(body(f), fargs)
   if (is.null(tree)) return(NULL)
-  P = as.matrix(P)
-  P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
+  if (!(is.matrix(P) && is.double(P))) {
+    P = as.matrix(P)
+    P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
+  }
   state = new.env(parent = emptyenv())
   state$splits = 0L
   state$max_splits = max_splits

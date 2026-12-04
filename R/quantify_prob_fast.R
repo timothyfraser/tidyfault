@@ -90,9 +90,10 @@ quantify_prob_fast = function(f, newdata, truth_table = NULL) {
       if (is.null(colnames(newdata)) || !all(fargs %in% colnames(newdata)))
         stop("newdata matrix must have column names matching basic events: ",
              paste(fargs, collapse = ", "))
-      P = newdata[, fargs, drop = FALSE]
+      P = if (identical(colnames(newdata), fargs)) newdata else newdata[, fargs, drop = FALSE]
     }
-    P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
+    if (!(is.matrix(P) && is.double(P)))
+      P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
     if (any(P < 0 | P > 1, na.rm = TRUE))
       warning("Some newdata values are outside [0, 1]; results may not be valid probabilities.")
   }
