@@ -175,7 +175,7 @@ Add `ci = TRUE` for an interval on each measure.
 - The default `cv` is an assumption, not an interval estimated from data.
 - Each event's uncertainty is drawn separately. If two rates come from the same source and are wrong together, the interval does not show it.
 - Events fail independently of each other.
-- Only the first parameter, `p1`, is uncertain. A Weibull's shape stays fixed.
+- Only the first parameter, `p1`, is uncertain. The shape of a Weibull stays fixed.
 - Count simulated systems. Never take percentiles of `top`: a column of `TRUE` and `FALSE` has none.
 - Counting cannot see rare events. A top-event probability of one in a million needs about 100 million systems for two digits. The exact probability stays the default answer.
 
