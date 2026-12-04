@@ -98,6 +98,7 @@ reference:
     desc: Which fix buys the most, scenarios over time, and uncertainty intervals.
     contents:
       - quantify_if
+      - quantify_importance
       - quantify_when
       - quantify_ci
       - quantify_sim
