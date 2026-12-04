@@ -6,8 +6,9 @@
 #' @details When \code{truth_table} is \code{NULL} and \code{f} comes from
 #'   \code{formulate()}, the probability is computed from the tree's formula
 #'   itself, on whole columns of probabilities: an AND gate multiplies its
-#'   inputs' probabilities and an OR gate is one minus the product of their
-#'   complements. That is exact when no basic event appears twice. When a basic
+#'   inputs' probabilities, an OR gate is one minus the product of their
+#'   complements, and NOT, XOR and voting gates have their own rules. That is
+#'   exact when no basic event appears twice. When a basic
 #'   event appears more than once, the formula is split on it: the probability
 #'   is \code{p} times the probability with that event failed plus \code{1 - p}
 #'   times the probability with it working, and each half is simplified and

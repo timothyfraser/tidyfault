@@ -2,11 +2,15 @@
 # table (internal).
 #
 # The body of a function from formulate() is a Boolean formula written with
-# `(`, `+` (OR), `*` (AND) and basic-event names. When every basic event
-# appears once, the probability follows from the formula directly: an AND
-# multiplies its inputs' probabilities and an OR is one minus the product of
-# their complements. When a basic event appears more than once, the formula is
-# split on it (pivotal decomposition):
+# `(`, `+` (OR), `*` (AND), not(x), xor(a, b), vote(k, ...), the constants 0
+# and 1 (house events) and basic-event names. When every basic event appears
+# once, the probability follows from the formula directly: an AND multiplies
+# its inputs' probabilities, an OR is one minus the product of their
+# complements, a NOT is one minus its input's, an XOR is the probability that
+# exactly one input fails, and a voting gate adds up its inputs one at a time,
+# keeping the probability of each number of failures so far. When a basic
+# event appears more than once, the formula is split on it (pivotal
+# decomposition):
 #   P = p * P(formula with the event failed) + (1 - p) * P(formula without it)
 # and each half is simplified before it is evaluated. Inputs of a gate that
 # share no event are solved apart, a gate whose inputs are used nowhere else is
