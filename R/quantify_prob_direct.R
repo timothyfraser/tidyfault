@@ -24,7 +24,8 @@ quantify_prob_direct = function(f, P,
     P = as.matrix(P)
     P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
   }
-  res = prob_direct_cpp_impl(body(f), formalArgs(f), P, max_splits)
+  # A tree with house events only has no arguments: formalArgs() is then NULL
+  res = prob_direct_cpp_impl(body(f), as.character(formalArgs(f)), P, max_splits)
   if (res$status == "not a formula") return(NULL)
   if (res$status == "too many splits")
     stop(structure(
