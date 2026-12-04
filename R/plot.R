@@ -6,8 +6,10 @@
 #' dispatches to base R as usual.
 #'
 #' Builds a ggplot of the fault tree using the nodes, edges, and gate polygons
-#' returned by \code{\link{illustrate}}. Gate nodes (and, or, top) are drawn as
-#' polygons with outlines that follow their shape; other nodes (e.g. basic
+#' returned by \code{\link{illustrate}}. Gate nodes (and, or, top, not, xor, vote) are
+#' drawn as polygons with outlines that follow their shape (a voting gate is
+#' labeled with its \code{k/n}, read from a \code{k} column of \code{x$nodes});
+#' house events are drawn as houses; other nodes (e.g. basic
 #' events) are drawn as circle polygons in the same data coordinate system, so
 #' their size stays visually consistent relative to the gates. Nodes and gates
 #' are labeled using the \code{event} column from \code{x$nodes}.
@@ -19,7 +21,9 @@
 #'   node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"basic"}).
 #'   Default is \code{"type"}.
 #' @param gate_types Character vector. Node types that are drawn as gate
-#'   polygons. Default is \code{c("and", "or", "top")}.
+#'   polygons. Default is \code{c("and", "or", "top", "not", "xor", "vote")}.
+#'   House events (\code{"true"}, \code{"false"}) are always drawn as houses
+#'   and the remaining types as circles.
 #' @param edge_linewidth Numeric. Line width for edges. Default \code{1}.
 #' @param gate_linewidth Numeric. Outline width for gate polygons. Default
 #'   \code{0.8}.
@@ -38,7 +42,10 @@
 #' @param gate_fill Named character vector of fill colors for gate types
 #'   (\code{and}, \code{or}, \code{top}) and optionally \code{"basic event"} for
 #'   leaf nodes. Default is \code{c(top = "#382a54", and = "#395d9c",
-#'   or = "#3eb4ad", "basic event" = "#def5e5")}. If \code{NULL}, the viridis
+#'   or = "#3eb4ad", "basic event" = "#def5e5")}. Types missing from it get
+#'   their default fill: \code{not = "#3488a6"}, \code{xor = "#84d9b1"},
+#'   \code{vote = "#414081"}, \code{"true" = "#a8e1bc"},
+#'   \code{"false" = "#26172a"} (all from the viridis \code{"G"} scale). If \code{NULL}, the viridis
 #'   discrete palette is used instead.
 #' @param coord_fixed Logical. If \code{TRUE} (default), use equal aspect ratio so
 #'   shapes are not stretched.
@@ -88,7 +95,7 @@
 #' @export
 plot.tidyfault_tree <- function(x,
                  type_col = "type",
-                 gate_types = c("and", "or", "top"),
+                 gate_types = c("and", "or", "top", "not", "xor", "vote"),
                  edge_linewidth = 1,
                  gate_linewidth = 0.8,
                  gate_alpha = 1,
@@ -162,8 +169,13 @@ plot.tidyfault_tree <- function(x,
       )
   }
 
-  basic_nodes <- nodes %>%
-    dplyr::filter(!.data[[type_col]] %in% gate_types) %>%
+  leaf_nodes <- nodes %>%
+    dplyr::filter(!.data[[type_col]] %in% gate_types)
+  house_nodes <- leaf_nodes %>%
+    dplyr::filter(.data[[type_col]] %in% c("true", "false")) %>%
+    dplyr::mutate(display_type = as.character(.data[[type_col]]))
+  basic_nodes <- leaf_nodes %>%
+    dplyr::filter(!.data[[type_col]] %in% c("true", "false")) %>%
     dplyr::mutate(display_type = "basic event")
 
   n_nodes <- nrow(nodes)
@@ -225,6 +237,21 @@ plot.tidyfault_tree <- function(x,
     basic_polygons <- dplyr::bind_rows(circle_list)
   }
 
+  # House events: house polygons the size of the basic-event circles
+  house_polygons <- NULL
+  if (nrow(house_nodes) > 0) {
+    house_polygons <- dplyr::bind_rows(lapply(seq_len(nrow(house_nodes)), function(i) {
+      h <- gate_house(size = 2 * point_radius, res = 5)
+      data.frame(
+        x = house_nodes$x[i] + h$x,
+        y = house_nodes$y[i] + h$y,
+        group = paste0("house_", i),
+        gate = house_nodes$display_type[i],
+        stringsAsFactors = FALSE
+      )
+    }))
+  }
+
   p <- ggplot2::ggplot() +
     ggplot2::geom_line(
       data = edges,
@@ -260,21 +287,65 @@ plot.tidyfault_tree <- function(x,
       )
   }
 
+  if (!is.null(house_polygons)) {
+    p <- p +
+      ggplot2::geom_polygon(
+        data = house_polygons,
+        ggplot2::aes(
+          x = .data$x,
+          y = .data$y,
+          group = .data$group,
+          fill = .data$gate
+        ),
+        colour = outline_colour,
+        linewidth = point_linewidth
+      )
+  }
+
   # Gate labels at layout node position (same for all gate types; centroid varies by shape)
   if (nrow(gates) > 0 && "id" %in% names(nodes)) {
     gate_labels <- nodes %>%
       dplyr::filter(.data[[type_col]] %in% gate_types) %>%
       dplyr::select(dplyr::all_of(c("id", "event", "x", "y")))
-    if (nrow(gate_labels) > 0) {
+    gate_type <- as.character(
+      nodes[[type_col]][match(gate_labels$id, nodes$id)]
+    )
+    add_labels <- function(p, data, colour) {
+      if (nrow(data) == 0) return(p)
+      p + ggplot2::geom_text(
+        data = data,
+        ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
+        inherit.aes = FALSE,
+        size = 3,
+        colour = colour
+      )
+    }
+    plain <- !gate_type %in% c("vote", "xor")
+    if (any(plain)) {
       p <- p +
         ggplot2::geom_text(
-          data = gate_labels,
+          data = gate_labels[plain, ],
           ggplot2::aes(x = .data$x, y = .data$y, label = .data$event),
           inherit.aes = FALSE,
           size = 3,
           colour = "white"
         )
     }
+    # Voting gates carry k/n under the name; k comes from a `k` column
+    vote_labels <- gate_labels[gate_type == "vote", ]
+    if (nrow(vote_labels) > 0) {
+      n_in <- vapply(vote_labels$id, function(i) {
+        sum(edges$direction == "from" & edges$id == i)
+      }, numeric(1))
+      k <- if ("k" %in% names(nodes)) nodes$k[match(vote_labels$id, nodes$id)] else NA
+      vote_labels$label <- ifelse(
+        is.na(k), vote_labels$event, paste0(vote_labels$event, "\n", k, "/", n_in)
+      )
+      p <- add_labels(p, vote_labels, "white")
+    }
+    xor_labels <- gate_labels[gate_type == "xor", ]
+    xor_labels$label <- xor_labels$event
+    p <- add_labels(p, xor_labels, "black")
   }
 
   # Basic-event node labels (no box)
@@ -289,15 +360,36 @@ plot.tidyfault_tree <- function(x,
       )
   }
 
+  # House-event labels (dark fill gets white text)
+  for (h in c("true", "false")) {
+    hl <- house_nodes[house_nodes$display_type == h, ]
+    if (nrow(hl) > 0) {
+      p <- p + ggplot2::geom_text(
+        data = hl,
+        ggplot2::aes(x = .data$x, y = .data$y, label = .data$event),
+        inherit.aes = FALSE,
+        size = 2.5,
+        colour = if (h == "false") "white" else "black"
+      )
+    }
+  }
+
   # Stable legend ordering/labels for the gate fill categories
-  fill_levels <- unique(c(as.character(gates$gate), basic_nodes$display_type))
-  desired_breaks <- c("top", "and", "or", "basic event")
+  fill_levels <- unique(c(
+    as.character(gates$gate), basic_nodes$display_type, house_nodes$display_type
+  ))
+  desired_breaks <- c("top", "and", "or", "not", "xor", "vote", "basic event", "true", "false")
   plot_breaks <- desired_breaks[desired_breaks %in% fill_levels]
   label_map <- c(
     "top" = "Top Event",
     "and" = "And Gate",
     "or" = "Or Gate",
-    "basic event" = "Basic Event"
+    "not" = "Not Gate",
+    "xor" = "Xor Gate",
+    "vote" = "Voting Gate",
+    "basic event" = "Basic Event",
+    "true" = "House Event (true)",
+    "false" = "House Event (false)"
   )
   plot_labels <- unname(label_map[plot_breaks])
 
@@ -314,6 +406,11 @@ plot.tidyfault_tree <- function(x,
       p <- p + ggplot2::scale_fill_viridis_d(option = "D", name = "Gate", na.value = "gray70")
     }
   } else {
+    extra_fill <- c(
+      not = "#3488a6", xor = "#84d9b1", vote = "#414081",
+      "true" = "#a8e1bc", "false" = "#26172a"
+    )
+    gate_fill <- c(gate_fill, extra_fill[!names(extra_fill) %in% names(gate_fill)])
     if (length(plot_breaks) > 0) {
       p <- p + ggplot2::scale_fill_manual(
         values = gate_fill,
@@ -329,6 +426,11 @@ plot.tidyfault_tree <- function(x,
 
   all_x <- c(nodes$x, gates$x)
   all_y <- c(nodes$y, gates$y)
+
+  if (!is.null(house_polygons)) {
+    all_x <- c(all_x, house_polygons$x)
+    all_y <- c(all_y, house_polygons$y)
+  }
 
   # Include basic-event polygon extents in limits
   if (!is.null(basic_polygons) && nrow(basic_polygons) > 0) {

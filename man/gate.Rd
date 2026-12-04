@@ -7,7 +7,7 @@
 gate(data, group = "id", gate = "type", size = 1, res = 50)
 }
 \arguments{
-\item{data}{(Required) data.frame of nodes with coordinates. Must include columns for \code{x} and \code{y} coordinates, and at least one row where the gate type is \code{"and"}, \code{"or"}, or \code{"top"}.}
+\item{data}{(Required) data.frame of nodes with coordinates. Must include columns for \code{x} and \code{y} coordinates, and at least one row where the gate type is \code{"and"}, \code{"or"}, \code{"top"}, \code{"not"}, \code{"xor"} or \code{"vote"}.}
 
 \item{group}{(Default = \code{"id"}) Character string naming the column in \code{data} that contains unique identifiers for grouping nodes. Default is \code{"id"}.}
 

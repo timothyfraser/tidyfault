@@ -143,4 +143,8 @@ reference:
       - gate_and
       - gate_or
       - gate_top
+      - gate_not
+      - gate_xor
+      - gate_vote
+      - gate_house
       - get_gate
