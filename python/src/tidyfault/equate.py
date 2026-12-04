@@ -7,17 +7,47 @@ import re
 from ._options import options
 
 
-def _gate_text(type, operands, k=None):
-    """The text of one gate from its operands' finished text. ``k`` is a voting
-    gate's threshold. Add new gate types here."""
-    sep = {"and": " * ", "or": " + "}.get(str(type), "")
-    return " (" + sep.join(operands) + ") "
+def equate_gate_text(type, operands, k=None):
+    """The text of one gate from the finished text of its operands. ``k`` is the
+    threshold of a voting gate. Same bytes as R's ``equate_gate_text()``."""
+    type = str(type)
+    name = type if type in ("not", "xor", "vote") else ""
+    operands = list(operands)
+    if type == "vote":
+        operands = [str(int(k))] + operands
+    sep = {"and": " * ", "or": " + ", "xor": ", ", "vote": ", "}.get(type, "")
+    return " " + name + "(" + sep.join(operands) + ") "
+
+
+_gate_text = equate_gate_text
+
+_R_RESERVED = {"if", "else", "repeat", "while", "function", "for", "next", "break", "TRUE", "FALSE",
+               "NULL", "Inf", "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_", "in"}
+_R_NAME = re.compile(r"(?:[^\W\d_]|\.(?!\d))[\w.]*")
+
+
+def is_r_name(x):
+    """``x == make.names(x)``: is this a name R writes without backticks?"""
+    return bool(_R_NAME.fullmatch(x)) and x not in _R_RESERVED and not re.fullmatch(r"\.\.(\.|\d+)", x)
+
+
+def quote_event(x):
+    """An event name as the equation writes it: in backticks unless it is an R name."""
+    x = str(x)
+    return x if is_r_name(x) else "`" + x.replace("\\", "\\\\") + "`"
+
+
+def _operand_text(items, set_):
+    """The operands of each gate as text. An operand ``0`` or ``1`` is a house event,
+    written as it is, unless ``set`` quotes it: then it is the name of an event."""
+    quoted = any(re.search("`[01]`", str(s)) for s in set_)
+    return [[x if (x in ("0", "1") and not quoted) else quote_event(x) for x in it] for it in items]
 
 
 def _items(data):
     if "items" in data.columns:
         return [[str(i) for i in (x if x is not None else [])] for x in data["items"]]
-    return [[t.strip() for t in re.split(r"[*+|]", re.sub(r"^\s*\(|\)\s*$", "", str(s)))]
+    return [[t.strip() for t in re.split(r"[*+|]", re.sub(r"^\s*\(|\)\s*$|`", "", str(s)))]
             for s in data["set"]]
 
 
@@ -55,6 +85,7 @@ def equate(data) -> str:
     wrapping. The first row is the top event."""
     gates = [str(g) for g in data["gate"]]
     items = _items(data)
+    written = _operand_text(items, data["set"])
     index = {}
     for i, g in enumerate(gates):
         index.setdefault(g, i)  # like R's match(): the first row wins
@@ -75,6 +106,6 @@ def equate(data) -> str:
     ks = data["k"].tolist() if "k" in data.columns else [None] * len(gates)
     text = [""] * len(gates)
     for i in order:
-        operands = [it if p is None else text[p] for it, p in zip(items[i], pos[i])]
-        text[i] = _gate_text(types[i], operands, ks[i])
+        operands = [w if p is None else text[p] for w, p in zip(written[i], pos[i])]
+        text[i] = equate_gate_text(types[i], operands, ks[i])
     return text[0]

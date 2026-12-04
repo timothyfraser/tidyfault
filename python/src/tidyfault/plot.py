@@ -18,8 +18,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-_LABELS = {"top": "Top Event", "and": "And Gate", "or": "Or Gate", "basic event": "Basic Event"}
-_BREAKS = ("top", "and", "or", "basic event")
+_LABELS = {"top": "Top Event", "and": "And Gate", "or": "Or Gate", "not": "Not Gate", "xor": "Xor Gate",
+           "vote": "Voting Gate", "basic event": "Basic Event", "true": "House Event (true)",
+           "false": "House Event (false)"}
+_BREAKS = ("top", "and", "or", "not", "xor", "vote", "basic event", "true", "false")
+# R's default fills, and the extra fills it adds for the gates a custom gate_fill leaves out
+_DEFAULT_FILL = {"top": "#382a54", "and": "#395d9c", "or": "#3eb4ad", "basic event": "#def5e5"}
+_EXTRA_FILL = {"not": "#3488a6", "xor": "#84d9b1", "vote": "#414081", "true": "#a8e1bc", "false": "#26172a"}
 # ggplot2 linewidth is in mm-ish units: lwd = linewidth * .pt, and 1 lwd = 0.75 pt.
 _LW = 72.27 / 25.4 * 0.75
 
@@ -42,9 +47,9 @@ def _viridis(n):
     return [cmap(t) for t in (np.linspace(0, 1, n) if n > 1 else [0.0])]
 
 
-def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, gate_linewidth=0.8,
-         gate_alpha=1, point_radius=None, point_n=100, point_linewidth=0.8, outline_colour="black",
-         gate_fill=None, coord_fixed=True, theme_void=True, expand=0.2, normalize=True,
+def plot(x, type_col="type", gate_types=("and", "or", "top", "not", "xor", "vote"), edge_linewidth=1,
+         gate_linewidth=0.8, gate_alpha=1, point_radius=None, point_n=100, point_linewidth=0.8,
+         outline_colour="#0b0405", edge_colour="#b7c1cb", gate_fill=_DEFAULT_FILL, coord_fixed=True, theme_void=True, expand=0.2, normalize=True,
          basic_radius_ratio=0.18, figsize=(7, 6), ax=None, **kwargs):
     """Draw ``x`` (a dict from ``illustrate(..., type="both")`` or ``"all"``).
 
@@ -83,7 +88,9 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
             df["y"] = (df["y"].astype(float) - y_mid) * fac
 
     is_gate = nodes[type_col].astype(str).isin(list(gate_types))
-    basic = nodes[~is_gate]
+    house_flag = nodes[type_col].astype(str).isin(["true", "false"])
+    house = nodes[~is_gate & house_flag]
+    basic = nodes[~is_gate & ~house_flag]
     if len(nodes) <= 6 and expand > 0.1:
         expand = 0.1
 
@@ -101,9 +108,11 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
     circles = [(bx + point_radius * np.cos(theta), by + point_radius * np.sin(theta))
                for bx, by in zip(basic["x"].to_numpy(float), basic["y"].to_numpy(float))]
 
+    from .gates import gate_house
     present = set(gates["gate"].astype(str)) if len(gates) else set()
     if len(basic):
         present.add("basic event")
+    present |= set(house[type_col].astype(str))
     if isinstance(gates.get("gate", pd.Series(dtype=object)).dtype, pd.CategoricalDtype):
         order = [str(c) for c in gates["gate"].cat.categories if str(c) in present]
     else:
@@ -111,9 +120,10 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
     if len(basic) and "basic event" not in order:
         order.append("basic event")
     if gate_fill is None:
-        fills = dict(zip(order, _viridis(len(order)))) if order else {}
+        fills = dict(zip([b for b in _BREAKS if b in present], _viridis(len([b for b in _BREAKS if b in present]))))
+        fills.update({k: v for k, v in zip(order, _viridis(len(order))) if k not in fills})
     else:
-        fills = dict(gate_fill)
+        fills = {**_EXTRA_FILL, **dict(gate_fill)}
 
     def fill_of(cat):
         return fills.get(cat, "#B3B3B3")  # na.value = "gray70"
@@ -124,7 +134,7 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
         fig = ax.figure
 
     for _, seg in edges.groupby("edge_id", sort=True):
-        ax.plot(seg["x"].to_numpy(float), seg["y"].to_numpy(float), color="black",
+        ax.plot(seg["x"].to_numpy(float), seg["y"].to_numpy(float), color=edge_colour,
                 linewidth=edge_linewidth * _LW, solid_capstyle="butt", zorder=1)
     for (grp, gt), poly in gates.groupby(["group", "gate"], sort=False, observed=True):
         ax.add_patch(Polygon(np.column_stack([poly["x"].to_numpy(float), poly["y"].to_numpy(float)]),
@@ -134,17 +144,35 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
         ax.add_patch(Polygon(np.column_stack([cx, cy]), closed=True, facecolor=fill_of("basic event"),
                              edgecolor=outline_colour, linewidth=point_linewidth * _LW, zorder=3))
 
+    house_polys = []
+    for _, r in house.iterrows():
+        h = gate_house(size=2 * point_radius, res=5)
+        hx, hy = r["x"] + h["x"].to_numpy(float), r["y"] + h["y"].to_numpy(float)
+        house_polys.append((hx, hy))
+        ax.add_patch(Polygon(np.column_stack([hx, hy]), closed=True, facecolor=fill_of(str(r[type_col])),
+                             edgecolor=outline_colour, linewidth=point_linewidth * _LW, zorder=3))
+
     # ggplot2 text size is in mm; 1 mm = 72.27 / 25.4 pt
     if len(gates) > 0 and "id" in nodes.columns:
+        n_in = edges[edges["direction"] == "from"].groupby("id").size() if "direction" in edges else {}
         for _, r in nodes[is_gate].iterrows():
-            ax.text(r["x"], r["y"], str(r["event"]), ha="center", va="center", color="white",
+            t, label, colour = str(r[type_col]), str(r["event"]), "white"
+            if t == "xor":
+                colour = "black"
+            elif t == "vote" and "k" in nodes.columns and pd.notna(r["k"]):
+                label = f"{label}\n{int(r['k'])}/{int(n_in.get(r['id'], 0))}"
+            ax.text(r["x"], r["y"], label, ha="center", va="center", color=colour,
                     fontsize=3 * 72.27 / 25.4, zorder=4)
+        for _, r in house.iterrows():
+            ax.text(r["x"], r["y"], str(r["event"]), ha="center", va="center",
+                    color="white" if str(r[type_col]) == "false" else "black",
+                    fontsize=2.5 * 72.27 / 25.4, zorder=4)
     for _, r in basic.iterrows():
         ax.text(r["x"], r["y"], str(r["event"]), ha="center", va="center", color="black",
                 fontsize=2.5 * 72.27 / 25.4, zorder=4)
 
-    xs = [nodes["x"].to_numpy(float), gates["x"].to_numpy(float)] + [c[0] for c in circles]
-    ys = [nodes["y"].to_numpy(float), gates["y"].to_numpy(float)] + [c[1] for c in circles]
+    xs = [nodes["x"].to_numpy(float), gates["x"].to_numpy(float)] + [c[0] for c in circles + house_polys]
+    ys = [nodes["y"].to_numpy(float), gates["y"].to_numpy(float)] + [c[1] for c in circles + house_polys]
     all_x, all_y = np.concatenate(xs), np.concatenate(ys)
     ax.set_xlim(np.nanmin(all_x) - expand, np.nanmax(all_x) + expand)
     ax.set_ylim(np.nanmin(all_y) - expand, np.nanmax(all_y) + expand)
@@ -157,7 +185,7 @@ def plot(x, type_col="type", gate_types=("and", "or", "top"), edge_linewidth=1, 
     if breaks:
         handles = [Patch(facecolor=fill_of(b), edgecolor=outline_colour, label=_LABELS.get(b, b)) for b in breaks]
         ax.legend(handles=handles, title="Gate", loc="upper center", bbox_to_anchor=(0.5, -0.02),
-                  ncol=len(handles), frameon=False)
+                  ncol=min(len(handles), 4), frameon=False)
     fig.tight_layout()
     return fig
 

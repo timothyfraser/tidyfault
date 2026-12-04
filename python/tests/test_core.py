@@ -205,7 +205,7 @@ def test_gate_helpers_round_trip():
         assert len(placed) == len(g)
         back_x = (placed["x"] - 3.0 + 1) / 2 * (g["x"].max() - g["x"].min()) + g["x"].min()
         assert np.allclose(back_x, g["x"], atol=1e-12)
-    assert tf.get_gate(0, 0, gate="not") is None
+    assert tf.get_gate(0, 0, gate="bogus") is None
     with pytest.raises(TypeError, match='argument "res" is missing'):
         tf.gate_and(size=1)
 

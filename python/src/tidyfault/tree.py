@@ -20,8 +20,10 @@ every other problem it finds.
 
 from __future__ import annotations
 
+import re
 import warnings
 
+import numpy as np
 import pandas as pd
 
 NODE_COLUMNS = ("id", "event", "type")
@@ -29,7 +31,6 @@ EDGE_COLUMNS = ("from", "to")
 NODE_TYPES = ("top", "and", "or", "not", "xor", "vote", "basic", "true", "false")
 GATE_TYPES = ("top", "and", "or", "not", "xor", "vote")   # node types that have children
 LEAF_TYPES = ("basic", "true", "false")                   # node types that never do
-UNSUPPORTED_TYPES = ("not", "xor", "vote", "true", "false")   # known, but curate() cannot build them yet
 
 _LEGACY_WARNED = False   # one warning per process, like R's once-per-session message
 
@@ -95,9 +96,12 @@ def as_nodes(data, edges=None) -> pd.DataFrame:
 def as_tree(nodes, edges) -> pd.DataFrame:
     """Check and normalise the two tables of a tree (R's ``as_tree()``). Returns
     ``nodes`` with ``type`` in lower case and old basic events (type ``"not"``,
-    no children) read as ``"basic"``. Raises ``ValueError`` for an unknown type,
-    a ``basic``/``true``/``false`` node with children, a gate name used with two
-    types, or an event name that cannot appear in a cut set."""
+    no children) read as ``"basic"``. A tree with a voting gate gets a ``k`` column
+    of whole numbers (missing on every other row). A basic event that carries a
+    gate's name stands for that gate (a transfer symbol). Raises ``ValueError`` for
+    an unknown type, a leaf with children, a gate or event name used with two types,
+    a gate with the wrong number of inputs, or an event name that cannot appear in
+    a cut set."""
     edges = as_edges(edges)
     df = as_nodes(nodes, edges)
     typ = df["type"].astype(str)
@@ -110,15 +114,76 @@ def as_tree(nodes, edges) -> pd.DataFrame:
         raise ValueError(f"tidyfault: the {typ.iloc[i]} event `{event.iloc[i]}` has {k} "
                          f"child{'ren' if k > 1 else ''} but a {typ.iloc[i]} event cannot have any. "
                          'Give it type "and" or "or" if it is a gate.')
-    gate = ~leaf
-    for name in dict.fromkeys(event[gate]):
-        kinds = list(dict.fromkeys(typ[gate & (event == name)]))
-        if len(kinds) > 1:
-            listed = ", ".join('"' + k + '"' for k in kinds)
-            raise ValueError(f"tidyfault: the gate `{name}` has more than one type ({listed}). "
-                             "Gates are identified by name, so one name needs one type.")
     check_event_names(event.tolist(), typ.tolist())
+    # A basic event that carries a gate's name stands for that gate
+    gate_names = set(event[typ.isin(GATE_TYPES[1:])])
+    transfer = (typ == "basic") & event.isin(gate_names)
+    seen = list(dict.fromkeys(zip(event[~transfer], typ[~transfer])))
+    names = [e for e, _ in seen]
+    for nm in dict.fromkeys(names):
+        if names.count(nm) > 1:
+            kinds = [t for e, t in seen if e == nm]
+            what = "event" if all(t in LEAF_TYPES for t in kinds) else "gate"
+            raise ValueError(f"tidyfault: the {what} `{nm}` has more than one type ("
+                             + ", ".join(f'"{t}"' for t in kinds) + "). Events and gates are "
+                             "identified by name, so one name needs one type.")
+    k = _vote_k(df["k"] if "k" in df.columns else None, event, typ)
+    if (typ == "vote").any():
+        df["k"] = k
+    _check_children(event.tolist(), typ.tolist(), k, df["id"].tolist(), edges)
     return df
+
+
+def _vote_k(k, event, typ):
+    """The threshold of each voting gate; NaN on every other row."""
+    vote = (typ == "vote").to_numpy()
+    value = np.full(len(typ), np.nan)
+    if k is not None:
+        value[vote] = pd.to_numeric(k[vote], errors="coerce").to_numpy(dtype=float)
+    bad = np.where(vote & (np.isnan(value) | (value != np.round(value)) | (value < 1)))[0]
+    if len(bad):
+        raise ValueError(f"tidyfault: the voting gate `{event.iloc[bad[0]]}` needs a whole number "
+                         "`k` of 1 or more in the column `k` of `nodes`: the gate fails when at "
+                         "least `k` of its inputs fail.")
+    seen = list(dict.fromkeys((e, v) for e, v, m in zip(event, value, vote) if m))
+    names = [e for e, _ in seen]
+    for nm in names:
+        if names.count(nm) > 1:
+            raise ValueError(f"tidyfault: the voting gate `{nm}` has more than one `k`. Gates are "
+                             "identified by name, so one name needs one `k`.")
+    return value
+
+
+def _check_children(event, typ, k, ids, edges):
+    """The number of different inputs each kind of gate allows, counted by name over
+    all nodes of the gate. The top event has its own check, :func:`top_problem`."""
+    pos = {}
+    for i, v in enumerate(ids):
+        pos.setdefault(v, i)
+    inputs = {}
+    for a, b in zip(edges["from"].tolist(), edges["to"].tolist()):
+        if a in pos:
+            inputs.setdefault(event[pos[a]], {})[event[pos[b]] if b in pos else f"id {_fmt_id(b)}"] = None
+    done = set()
+    for i, (name, t) in enumerate(zip(event, typ)):
+        if t not in GATE_TYPES or name in done:
+            continue
+        done.add(name)
+        got = list(inputs.get(name, {}))
+        n = len(got)
+        if t in ("and", "or"):
+            bad, need = n < 1, "at least 1 input"
+        elif t == "not":
+            bad, need = n != 1, "exactly 1 input"
+        elif t == "xor":
+            bad, need = n != 2, "exactly 2 different inputs"
+        elif t == "vote":
+            bad, need = n < k[i], f"at least `k` = {int(k[i])} different inputs"
+        else:
+            continue
+        if bad:
+            raise ValueError(f"tidyfault: the {t} gate `{name}` needs {need} but has {n}"
+                             + (": " + ", ".join(f"`{x}`" for x in got) if got else "") + ".")
 
 
 def check_event_names(event, type_) -> bool:
@@ -134,10 +199,12 @@ def check_event_names(event, type_) -> bool:
             reason = "contains `*`, the separator of cut sets"
         if "`" in ev:
             reason = "contains a backtick"
+        if re.fullmatch(r"\.\.(\.|[0-9]+)", ev):
+            reason = "is reserved by R"
         if ev.strip() == "" or ev == "nan":
             reason = "is empty or missing"
-        if has_house and t == "basic" and ev in ("0", "1"):
-            reason = "is a basic event named 0 or 1 in a tree that also has a house event"
+        if has_house and t not in ("true", "false") and ev in ("0", "1"):
+            reason = 'stands for a house event (type "true" or "false") in this tree'
         if reason:
             raise ValueError(f'tidyfault: the event name "{ev}" {reason}. Rename the event.')
     return True
@@ -190,7 +257,7 @@ def top_problem(nodes, edges):
                 "own. Insert an `or` gate (any child fails the system) or an `and` gate (all "
                 f"children must fail) between `{top}` and its {n} children.")
     child = child_ids[0]
-    if child in pos_of and types[pos_of[child]] in ("and", "or"):
+    if child in pos_of and types[pos_of[child]] in GATE_TYPES[1:]:
         return None
     if child not in pos_of:
         what = "is not in `nodes`"

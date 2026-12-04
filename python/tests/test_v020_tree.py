@@ -88,22 +88,6 @@ def test_reserved_event_names_are_refused():
         tree_mod.as_tree(nodes, edges)
 
 
-@pytest.mark.parametrize("t", ["not", "xor", "vote"])
-def test_curate_refuses_new_gates_for_now(t):
-    nodes = pd.DataFrame({"id": [1, 2, 3, 4], "event": ["T", "G", "H", "A"],
-                          "type": ["top", "or", t, "basic"]})
-    edges = pd.DataFrame({"from": [1, 2, 3], "to": [2, 3, 4]})
-    with pytest.raises(ValueError, match=f'"{t}" is not supported yet'):
-        tf.curate(nodes, edges)
-
-
-@pytest.mark.parametrize("t", ["true", "false"])
-def test_curate_refuses_house_events_for_now(t):
-    nodes, edges = _tree(["top", "or", "basic", t])
-    with pytest.raises(ValueError, match=f'"{t}" is not supported yet'):
-        tf.curate(nodes, edges)
-
-
 def test_bundled_data_uses_basic():
     for name in ("fakenodes", "db_nodes", "ai_nodes", "breach_nodes", "security_nodes", "it_security_nodes"):
         d = tf.data.load_data(name)
