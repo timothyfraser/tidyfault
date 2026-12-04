@@ -28,6 +28,10 @@ def tabulate(data, formula, method="mocus_rcpp", query=False) -> pd.DataFrame:
         raise ValueError("'method' should be one of " + ", ".join(repr(m) for m in METHODS))
     if isinstance(data, str):
         data = [data]
+    if any(re.search(r"(^|\*)[ (]*!", str(d)) for d in data):
+        raise ValueError("tabulate() cannot read cut sets that hold negated events (written `!A`). "
+                         "They come from trees with NOT or XOR gates; tabulate() works for trees "
+                         "without those gates.")
     tab = calculate(formula)
     fails = tab[tab["outcome"] == 1]
     rows = []

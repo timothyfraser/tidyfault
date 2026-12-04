@@ -101,6 +101,6 @@ def test_deep_tree():
 
 def test_non_and_or_gate_is_refused():
     d = pd.DataFrame([{"gate": "T", "type": "top", "class": "top", "items": ["G"], "set": ""},
-                      {"gate": "G", "type": "xor", "class": "gate", "items": ["A", "B"], "set": ""}])
+                      {"gate": "G", "type": "nand", "class": "gate", "items": ["A", "B"], "set": ""}])
     with pytest.raises(ValueError, match="AND and OR gates only"):
         tf.concentrate(d)
