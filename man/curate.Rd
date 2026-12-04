@@ -7,7 +7,7 @@
 curate(nodes, edges)
 }
 \arguments{
-\item{nodes}{(Required) data.frame of N \code{nodes} (1 to N rows), with a unique \code{id} for each node, an \code{event} name describing the node (some events occur multiple times), and a \code{type} vector categorizing nodes as \code{"and"} | \code{"or"} gates, \code{"top"} nodes, or \code{"not"} a gate or top node (i.e. a normal node)}
+\item{nodes}{(Required) data.frame of N \code{nodes} (1 to N rows), with a unique \code{id} for each node, an \code{event} name describing the node (some events occur multiple times), and a \code{type} vector categorizing nodes as \code{"and"} | \code{"or"} gates, \code{"top"} nodes, or \code{"basic"} events (the leaves of the tree). The type \code{"not"} is the NOT gate from tidyfault 0.2.0; a node typed \code{"not"} that has no children is still read as a basic event, with a message once per session}
 
 \item{edges}{(Required) data.frame of N \code{edges} (1 to N rows), showing ties between the \code{from} node's \code{id} to the \code{to} node's \code{id}.}
 }
@@ -15,7 +15,7 @@ curate(nodes, edges)
 A \code{data.frame} (tibble) with one row per gate, containing:
 \itemize{
 \item \code{gate}: Character vector of gate/event names
-\item \code{type}: Factor or character vector indicating gate type (\code{"top"}, \code{"and"}, or \code{"or"})
+\item \code{type}: Character vector indicating gate type (\code{"top"}, \code{"and"}, or \code{"or"})
 \item \code{class}: Factor with levels \code{"top"} and \code{"gate"}, classifying nodes as top events or intermediate gates
 \item \code{n}: Integer count of events immediately connected to this gate
 \item \code{set}: Character string containing the boolean expression for this gate's inputs, using \code{*} for AND operations and \code{+} for OR operations, wrapped in parentheses
@@ -30,7 +30,7 @@ This function \emph{curates} a \code{data.frame} of N \code{gates} and the \code
 This function performs the initial curation step in the fault tree analysis workflow:
 \itemize{
 \item Checks the top event first: \code{nodes} must hold exactly one node of type \code{"top"}, it must have exactly one child, and that child must be an \code{"and"} or \code{"or"} gate. The top event carries no logic of its own, so a top event with several children (or with a basic event as its child) is an error that names the children and asks you to insert an \code{and} or \code{or} gate; no default logic is applied
-\item Filters nodes to only gates and top events (excludes basic events with \code{type == "not"})
+\item Filters nodes to only gates and top events (excludes basic events with \code{type == "basic"})
 \item Joins edge information to identify which events connect to each gate
 \item Converts gate relationships into boolean expressions: AND gates use \code{*} (multiplication), OR gates use \code{+} (addition)
 \item Wraps each gate's set expression in parentheses to preserve order of operations

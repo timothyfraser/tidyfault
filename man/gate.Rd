@@ -38,7 +38,7 @@ The function is typically called internally by \code{illustrate()} but can be us
 nodes <- tibble::tibble(
   id = 1:3,
   event = c("T", "G1", "G2"),
-  type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "not")),
+  type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "basic")),
   x = c(0, -1, 1),
   y = c(1, 0, 0)
 )

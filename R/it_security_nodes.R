@@ -18,7 +18,7 @@
 #'   \code{"PO"} = Security updates not applied on time, \code{"WB"} = Web traffic filter missing or bypassed,
 #'   \code{"IM"} = Employee did it on purpose or account was taken over, \code{"DA"} = No controls to stop data from being copied out,
 #'   \code{"EP"} = User had more access than needed for their job.}
-#'   \item{type}{Factor classification as "top", "and", "or", or "not".}
+#'   \item{type}{Factor classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree).}
 #' }
 #'
 #' @details

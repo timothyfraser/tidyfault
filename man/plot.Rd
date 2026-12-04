@@ -33,7 +33,7 @@
 \code{edges}, and \code{gates}.}
 
 \item{type_col}{Character. Name of the column in \code{x$nodes} that holds
-node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"not"}).
+node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"basic"}).
 Default is \code{"type"}.}
 
 \item{gate_types}{Character vector. Node types that are drawn as gate
@@ -64,7 +64,7 @@ outlines. Default \code{"black"}.}
 \item{gate_fill}{Named character vector of fill colors for gate types
 (\code{and}, \code{or}, \code{top}) and optionally \code{"basic event"} for
 leaf nodes. Default is \code{c(top = "#382a54", and = "#395d9c",
-or = "#3eb4ad", "basic event" = "#def5e5")}. If \code{NULL}, the viridis
+  or = "#3eb4ad", "basic event" = "#def5e5")}. If \code{NULL}, the viridis
 discrete palette is used instead.}
 
 \item{coord_fixed}{Logical. If \code{TRUE} (default), use equal aspect ratio so

@@ -2,13 +2,13 @@
 #'
 #' This function *curates* a `data.frame` of N `gates` and the `sets` of events immediately linked to those gates.
 #' 
-#' @param nodes (Required) data.frame of N `nodes` (1 to N rows), with a unique `id` for each node, an `event` name describing the node (some events occur multiple times), and a `type` vector categorizing nodes as `"and"` | `"or"` gates, `"top"` nodes, or `"not"` a gate or top node (i.e. a normal node)
+#' @param nodes (Required) data.frame of N `nodes` (1 to N rows), with a unique `id` for each node, an `event` name describing the node (some events occur multiple times), and a `type` vector categorizing nodes as `"and"` | `"or"` gates, `"top"` nodes, or `"basic"` events (the leaves of the tree). The type `"not"` is the NOT gate from tidyfault 0.2.0; a node typed `"not"` that has no children is still read as a basic event, with a message once per session
 #' @param edges (Required) data.frame of N `edges` (1 to N rows), showing ties between the `from` node's `id` to the `to` node's `id`.
 #' 
 #' @return A `data.frame` (tibble) with one row per gate, containing:
 #'   \itemize{
 #'     \item `gate`: Character vector of gate/event names
-#'     \item `type`: Factor or character vector indicating gate type (`"top"`, `"and"`, or `"or"`)
+#'     \item `type`: Character vector indicating gate type (`"top"`, `"and"`, or `"or"`)
 #'     \item `class`: Factor with levels `"top"` and `"gate"`, classifying nodes as top events or intermediate gates
 #'     \item `n`: Integer count of events immediately connected to this gate
 #'     \item `set`: Character string containing the boolean expression for this gate's inputs, using `*` for AND operations and `+` for OR operations, wrapped in parentheses
@@ -19,7 +19,7 @@
 #' @details This function performs the initial curation step in the fault tree analysis workflow:
 #'   \itemize{
 #'     \item Checks the top event first: `nodes` must hold exactly one node of type `"top"`, it must have exactly one child, and that child must be an `"and"` or `"or"` gate. The top event carries no logic of its own, so a top event with several children (or with a basic event as its child) is an error that names the children and asks you to insert an `and` or `or` gate; no default logic is applied
-#'     \item Filters nodes to only gates and top events (excludes basic events with `type == "not"`)
+#'     \item Filters nodes to only gates and top events (excludes basic events with `type == "basic"`)
 #'     \item Joins edge information to identify which events connect to each gate
 #'     \item Converts gate relationships into boolean expressions: AND gates use `*` (multiplication), OR gates use `+` (addition)
 #'     \item Wraps each gate's set expression in parentheses to preserve order of operations
@@ -57,6 +57,9 @@
 #'    tabulate(formula = formula, method = "mocus_rcpp")
 
 curate = function(nodes, edges){
+
+  nodes = as_tree(nodes, edges)
+  check_supported(nodes)
 
   # The top event is not a gate (SPEC TF4.2): refuse any tree whose top event
   # does not hand off to exactly one AND/OR gate. No default logic is applied.
@@ -172,8 +175,8 @@ check_top = function(nodes, edges) {
   if (is.na(child_types) || !child_types %in% c("and", "or")) {
     what = if (is.na(child_types)) {
       "is not in `nodes`"
-    } else if (child_types == "not") {
-      "is a basic event (type \"not\"), not a gate"
+    } else if (child_types == "basic") {
+      "is a basic event (type \"basic\"), not a gate"
     } else {
       paste0("is of type \"", child_types, "\", not a gate")
     }
@@ -181,6 +184,18 @@ check_top = function(nodes, edges) {
       "curate(): the top event `", top, "` must connect to the tree through ",
       "exactly one gate, but its only child, ", listing, ", ", what, ". ",
       "Insert an `or` or `and` gate between `", top, "` and ", listing, ".",
+      call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# Gates the tree format knows but curate() cannot build yet.
+check_supported = function(nodes) {
+  new = intersect(c("not", "xor", "vote", "true", "false"), nodes$type)
+  if (length(new) > 0L) {
+    stop(
+      "curate(): node type ", paste0("\"", new, "\"", collapse = ", "),
+      " is not supported yet. Use only \"top\", \"and\", \"or\" and \"basic\".",
       call. = FALSE)
   }
   invisible(TRUE)

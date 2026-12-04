@@ -9,7 +9,7 @@
 #'
 #' @return A list with three components:
 #'   \itemize{
-#'     \item `nodes`: Data frame with columns `id`, `event`, and `type`. Contains one top event (type `"top"`), `n_gates_eff` internal gates (type `"and"` or `"or"`), and `n_basic` basic events (type `"not"`), plus, unless `n_gates_eff == 1`, the OR gate `G0` with the last id. The `type` column is a factor with levels `c("top", "and", "or", "not")`.
+#'     \item `nodes`: Data frame with columns `id`, `event`, and `type`. Contains one top event (type `"top"`), `n_gates_eff` internal gates (type `"and"` or `"or"`), and `n_basic` basic events (type `"basic"`), plus, unless `n_gates_eff == 1`, the OR gate `G0` with the last id. The `type` column is a factor with levels `c("top", "and", "or", "basic")`.
 #'     \item `edges`: Data frame with columns `from` and `to`, representing connections between nodes. The top event connects to its one gate (`G0`, which connects to all other gates, or the only gate `G1`), and gates connect to their assigned basic events.
 #'     \item `prob`: Data frame with columns `event` and `probability`, containing probability values for each basic event, sampled uniformly from `p_range`.
 #'   }
@@ -97,7 +97,7 @@ simulate = function(n_gates = 3L,
     event[1] <- "T"
 
     basic_ids <- 1L + seq_len(n_basic)
-    type[basic_ids] <- "not"
+    type[basic_ids] <- "basic"
     event[basic_ids] <- paste0("E", seq_len(n_basic))
 
     # The top event is not a gate (SPEC TF4.2): it hands off to one OR gate
@@ -105,7 +105,7 @@ simulate = function(n_gates = 3L,
     nodes <- data.frame(
       id = c(id, root_id),
       event = c(event, "G0"),
-      type = factor(c(type, "or"), levels = c("top", "and", "or", "not")),
+      type = factor(c(type, "or"), levels = c("top", "and", "or", "basic")),
       stringsAsFactors = FALSE
     )
 
@@ -140,9 +140,9 @@ simulate = function(n_gates = 3L,
   type[gate_ids] <- sample(c("and", "or"), size = n_gates_eff, replace = TRUE)
   event[gate_ids] <- paste0("G", seq_len(n_gates_eff))
 
-  # Basic events (NOT)
+  # Basic events
   basic_ids <- max(gate_ids) + seq_len(n_basic)
-  type[basic_ids] <- "not"
+  type[basic_ids] <- "basic"
   event[basic_ids] <- paste0("E", seq_len(n_basic))
 
   # The top event is not a gate (SPEC TF4.2): with two or more gates it hands
@@ -155,7 +155,7 @@ simulate = function(n_gates = 3L,
   nodes <- data.frame(
     id = c(id, if (add_root) root_id),
     event = c(event, if (add_root) "G0"),
-    type = factor(c(type, if (add_root) "or"), levels = c("top", "and", "or", "not")),
+    type = factor(c(type, if (add_root) "or"), levels = c("top", "and", "or", "basic")),
     stringsAsFactors = FALSE
   )
 

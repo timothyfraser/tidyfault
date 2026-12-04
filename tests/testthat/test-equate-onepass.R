@@ -2,8 +2,8 @@ test_that("a shared gate is written out once per parent", {
   nodes = tibble::tibble(
     id = 1:9,
     event = c("T", "R", "P", "Q", "S", "A", "B", "C", "D"),
-    type = factor(c("top", "and", "or", "or", "and", rep("not", 4)),
-      levels = c("top", "and", "or", "not"))
+    type = factor(c("top", "and", "or", "or", "and", rep("basic", 4)),
+      levels = c("top", "and", "or", "basic"))
   )
   edges = tibble::tibble(
     from = c(1, 2, 2, 3, 3, 4, 4, 5, 5),
@@ -49,7 +49,7 @@ test_that("a 400-gate tree is written out quickly", {
 test_that("equate() handles a tree thousands of gates deep", {
   n = 3000
   nodes = tibble::tibble(id = seq_len(n + 2), event = c("T", paste0("G", seq_len(n)), "A"),
-                         type = c("top", rep("or", n), "not"))
+                         type = c("top", rep("or", n), "basic"))
   edges = tibble::tibble(from = seq_len(n + 1), to = seq_len(n + 1) + 1L)
   eq = equate(suppressMessages(curate(nodes, edges)))
   expect_equal(gsub("[() ]", "", eq), "A")

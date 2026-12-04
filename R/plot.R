@@ -16,7 +16,7 @@
 #'   \code{illustrate(..., type = "all")}, with elements \code{nodes},
 #'   \code{edges}, and \code{gates}.
 #' @param type_col Character. Name of the column in \code{x$nodes} that holds
-#'   node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"not"}).
+#'   node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"basic"}).
 #'   Default is \code{"type"}.
 #' @param gate_types Character vector. Node types that are drawn as gate
 #'   polygons. Default is \code{c("and", "or", "top")}.

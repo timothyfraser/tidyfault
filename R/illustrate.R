@@ -57,6 +57,8 @@ illustrate = function(nodes, edges, type = c("nodes", "edges", "both", "all"), n
   
   # Match type argument
   type = match.arg(type)
+
+  nodes = as_tree(nodes, edges)
   
   # get the tidygraph of our rooted fault tree
   g = tbl_graph(

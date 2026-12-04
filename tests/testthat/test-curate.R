@@ -3,7 +3,7 @@ top_tree <- function(child_events, child_types, extra_nodes = NULL, extra_edges 
   nodes <- tibble::tibble(
     id = seq_len(1L + n),
     event = c("T", child_events),
-    type = factor(c("top", child_types), levels = c("top", "and", "or", "not"))
+    type = factor(c("top", child_types), levels = c("top", "and", "or", "basic"))
   )
   edges <- tibble::tibble(from = rep(1L, n), to = 1L + seq_len(n))
   list(nodes = dplyr::bind_rows(nodes, extra_nodes), edges = dplyr::bind_rows(edges, extra_edges))
@@ -15,7 +15,7 @@ test_that("curate() refuses a top event with zero children", {
 })
 
 test_that("curate() refuses a top event with three children and names the fix", {
-  tr <- top_tree(c("A", "B", "C"), rep("not", 3))
+  tr <- top_tree(c("A", "B", "C"), rep("basic", 3))
   expect_error(
     curate(tr$nodes, tr$edges),
     "top event `T` must connect to the tree through exactly one gate, but it has 3 children: `A`, `B`, `C`.*Insert an `or` gate.*or an `and` gate.*between `T` and its 3 children"
@@ -23,7 +23,7 @@ test_that("curate() refuses a top event with three children and names the fix", 
 })
 
 test_that("curate() refuses a top event whose only child is a basic event", {
-  tr <- top_tree("A", "not")
+  tr <- top_tree("A", "basic")
   expect_error(
     curate(tr$nodes, tr$edges),
     "only child, `A`, is a basic event.*not a gate.*Insert an `or` or `and` gate between `T` and `A`"
