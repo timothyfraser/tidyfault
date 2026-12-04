@@ -97,7 +97,7 @@ tabulate = function(
       # then classify cutset values as positive (no tilde = 1) or negative (tilde = 0)
       value = if_else(str_detect(event, "[~]"), 0, 1),
       # then construct a label
-      label = paste(event, "==", value)) %>%
+      label = paste(quote_event(event), "==", value)) %>%
     # For each cutset
     group_by(mincut) %>%
     # Consolidate labels into 1 query per minimal cutset

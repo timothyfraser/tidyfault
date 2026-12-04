@@ -67,8 +67,8 @@ test_that("a gate with too many candidate sets stops and names max_order", {
 test_that("bottom-up refuses other gate types and loops", {
   gates <- shared_gates(3L, 5L, 1L)
   odd <- gates
-  odd$type[3] <- "xor"
-  expect_error(concentrate(odd), "AND and OR gates only; found type `xor`")
+  odd$type[3] <- "nand"
+  expect_error(concentrate(odd), "AND and OR gates only; found type `nand`")
   loop <- gates
   loop$items[[4]] <- c("G2", "e1")
   expect_error(concentrate(loop), "in a loop: `G1`, `G2`, `G3`")

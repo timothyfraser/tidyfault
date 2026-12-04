@@ -82,3 +82,14 @@ test_that("names that R reserves are refused", {
   }
   expect_setequal(names(formals(tree_f(tiny_tree("or", c("TRUE", "if"))))), c("TRUE", "if"))
 })
+
+test_that("tabulate() reads cut sets of events with any name", {
+  odd <- tiny_tree("and", c("A-1", "Pump 1", "2B"))
+  plain <- tiny_tree("and", c("A", "B", "C"))
+  tab <- function(tree) {
+    gates <- curate(tree$nodes, tree$edges)
+    tabulate(concentrate(gates), formulate(equate(gates)))
+  }
+  expect_equal(tab(odd)[c("cutsets", "failures", "coverage")],
+               tab(plain)[c("cutsets", "failures", "coverage")])
+})
