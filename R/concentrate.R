@@ -2,11 +2,11 @@
 #'
 #' This function *concentrates* a fault tree into its minimal cut sets. A *cut set* is a set of basic events that, if they all occur, cause the top event (system failure). It is *minimal* when no event can be removed from it and the rest still cause the top event. It takes the data.frame outputted by the `curate()` function.
 #'
-#' @param data (Required) data.frame containing output from `curate()`. Expects the gates data.frame with columns `gate`, `type`, `class`, and `items`.
+#' @param data (Required) data.frame containing output from `curate()`. Expects the gates data.frame with columns `gate`, `type`, `class`, and `items`, plus `k` if the tree has a voting gate.
 #' @param method (Optional) Character string specifying the algorithm. Default is `"bottomup"`. Supported values are `"bottomup"`, `"mocus_rcpp"`, `"mocus_r"`, and `"mocus_original"`. All four return the same cut sets in the same order.
-#' @param max_order (Optional) Whole number. Keep only the cut sets with at most this many events. Default is `NULL`, which keeps them all.
+#' @param max_order (Optional) Whole number. Keep only the cut sets with at most this many events, negated events included. Default is `NULL`, which keeps them all.
 #'
-#' @return A character vector where each element is a minimal cut set, its events joined by `*` (e.g., `"A*B"` for events A AND B). Each is a minimal set of events whose simultaneous occurrence causes system failure. If `max_order` leaves none, the result is `character(0)`.
+#' @return A character vector where each element is a minimal cut set, its events joined by `*` (e.g., `"A*B"` for events A AND B). Each is a minimal set of events whose simultaneous occurrence causes system failure. If `max_order` leaves none, the result is `character(0)`. In trees with NOT or XOR gates a cut set can also hold negated events (see Details).
 #'
 #' @details The methods differ in speed, not in their result:
 #'   \itemize{
@@ -16,6 +16,12 @@
 #'     \item \strong{Original MOCUS} (`method = "mocus_original"`): the first version of the package's search, kept for comparison.
 #'   }
 #'   Every method drops duplicate cut sets and any cut set that contains another (absorption). Cut sets are ordered fewest events first, then by the sorted position of their events.
+#'
+#'   \strong{Voting gates and house events.} For every method these are first rewritten as AND and OR gates. A voting gate needs at least `k` of its inputs; a house event is a condition fixed on or off. The result is the list of minimal cut sets, as for any other tree.
+#'
+#'   \strong{NOT and XOR gates.} With these, the top event can depend on something \emph{not} happening. A cut set can then hold a negated event, written `!A`: `"A*!B"` means that A happens and B does not. The list is correct, since the top event happens exactly when at least one of its cut sets does, but a shorter list may exist. `concentrate()` says so in a message. A negated event counts as an event in `max_order`.
+#'
+#'   If the top event always happens or can never happen, the result is `character(0)` and a message says which.
 #'
 #'   \strong{Large trees.} A big tree can have millions of minimal cut sets, and nearly all of them need many failures at once, so they add little to the risk. `max_order = 4` lists only those with at most four events. The bottom-up method drops larger sets at every gate, so this is also much faster, and the sets it returns are exactly the ones of that size in the full result. The MOCUS methods find every cut set first and then filter.
 #'
@@ -42,6 +48,15 @@
 #' # Only the cut sets with at most two events
 #' concentrate(gates, max_order = 2)
 #'
+#' # A voting gate: the system fails when at least 2 of its 3 pumps fail
+#' tibble(
+#'   gate = c("System fails", "Pumps"),
+#'   type = c("top", "vote"),
+#'   class = c("top", "gate"),
+#'   k = c(NA, 2),
+#'   items = list("Pumps", c("P1", "P2", "P3"))) %>%
+#'   concentrate()
+#'
 #' # Summarize them
 #' formula <- gates %>%
 #'    equate() %>%
@@ -58,21 +73,45 @@ concentrate = function(data, method = c("bottomup", "mocus_rcpp", "mocus_r", "mo
     stop("`max_order` must be one whole number, 1 or more, or NULL for no limit.", call. = FALSE)
   }
 
-  if (method == "bottomup") {
-    return(cutsets_bottomup(data, max_order = max_order))
+  # Every method reads AND and OR gates only
+  data = as_and_or(data)
+  constant = attr(data, "constant")
+  if (!is.null(constant)) {
+    inform_constant(constant)
+    return(character(0))
   }
 
-  if (method == "mocus_rcpp") {
+  if (method == "bottomup") {
+    cuts = cutsets_bottomup(data, max_order = max_order)
+  } else if (method == "mocus_rcpp") {
     out = mocus_rcpp_ids(data)
     cuts = absorb_ids(unlist(out$raw, use.names = FALSE), lengths(out$raw), out$tokens)
   } else {
     cuts = absorb_cutsets(mocus(data, method = method))
   }
+  if (!is.null(max_order) && method != "bottomup") {
+    cuts = cuts[lengths(strsplit(cuts, "*", fixed = TRUE)) <= max_order]
+  }
 
-  if (is.null(max_order)) {
+  if (!isFALSE(attr(data, "coherent"))) {
     return(cuts)
   }
-  cuts[lengths(strsplit(cuts, "*", fixed = TRUE)) <= max_order]
+  cuts = drop_contradictions(cuts)
+  if (length(cuts) == 0L && is.null(max_order)) {
+    inform_constant(FALSE)
+  } else {
+    rlang::inform(paste0(
+      "This tree has NOT or XOR gates, so its cut sets may hold negated events: ",
+      "`!A` means that A does not happen. The top event happens exactly when one ",
+      "of the tree's cut sets does, but a shorter list may exist."))
+  }
+  cuts
+}
+
+inform_constant = function(constant) {
+  rlang::inform(paste0(
+    "The top event ", if (constant) "always happens" else "can never happen",
+    ", whatever the basic events do, so there are no cut sets to list."))
 }
 
 # Minimal cut sets by absorption. MOCUS products contain only plain basic
