@@ -1,0 +1,157 @@
+---
+title: "Gate types"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Gate types}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  comment = "#>", message = FALSE, warning = FALSE,
+  fig.width = 7, fig.height = 4.5, fig.align = "center", dpi = 300
+)
+```
+
+A fault tree shows how small failures combine into one large failure. The large failure is the **top event**. The small failures are **basic events**. A **cut set** is a group of basic events that, failing together, cause the top event. A **gate** says how its inputs combine.
+
+This vignette lists every node type that **tidyfault** reads. Each example is a small tree in two tables. `nodes` has one row per node, with columns `id`, `event` and `type`. `edges` links a parent's `id` (`from`) to a child's `id` (`to`). The top event always has exactly one gate below it.
+
+```{r}
+library(tidyfault)
+```
+
+## AND and OR
+
+An `"and"` gate fails when all of its inputs fail. An `"or"` gate fails when at least one input fails. In the tables below, 1 means failed.
+
+| A | B | AND | OR |
+|---|---|-----|----|
+| 0 | 0 | 0 | 0 |
+| 0 | 1 | 0 | 1 |
+| 1 | 0 | 0 | 1 |
+| 1 | 1 | 1 | 1 |
+
+```{r}
+nodes <- data.frame(
+  id = 1:4,
+  event = c("Service down", "Both servers fail", "Server A", "Server B"),
+  type = c("top", "and", "basic", "basic")
+)
+edges <- data.frame(from = c(1, 2, 2), to = c(2, 3, 4))
+
+gates <- curate(nodes, edges)
+equate(gates)
+concentrate(gates)
+```
+
+Change `"and"` to `"or"` and `concentrate()` returns two cut sets of one event each.
+
+## Voting gates
+
+A `"vote"` gate fails when at least `k` of its inputs fail. "2 of 3 pumps" is a voting gate with `k = 2`. Put `k` in its own column of `nodes` and leave it `NA` on other rows.
+
+```{r}
+nodes <- data.frame(
+  id = 1:5,
+  event = c("Pumping fails", "2 of 3 pumps fail", "Pump A", "Pump B", "Pump C"),
+  type = c("top", "vote", "basic", "basic", "basic"),
+  k = c(NA, 2, NA, NA, NA)
+)
+edges <- data.frame(from = c(1, 2, 2, 2), to = c(2, 3, 4, 5))
+
+vote_gates <- curate(nodes, edges)
+equate(vote_gates)
+concentrate(vote_gates)
+```
+
+The cut sets are every pair of pumps.
+
+## House events
+
+A house event is a condition that is fixed. Type `"true"` means it holds, and `"false"` means it does not. Use one to switch part of a tree on or off without changing its shape, such as "plant in maintenance mode".
+
+```{r}
+nodes <- data.frame(
+  id = 1:6,
+  event = c("Line stops", "Line fails", "Belt breaks", "Jam in maintenance",
+            "Jam", "Maintenance mode"),
+  type = c("top", "or", "basic", "and", "basic", "true")
+)
+edges <- data.frame(from = c(1, 2, 2, 4, 4), to = c(2, 3, 4, 5, 6))
+
+concentrate(curate(nodes, edges))
+```
+
+A `"true"` input leaves an AND gate unchanged, so the jam alone now stops the line. Set the type to `"false"` and the AND gate can never fail.
+
+```{r}
+nodes$type[6] <- "false"
+concentrate(curate(nodes, edges))
+```
+
+## NOT and XOR
+
+A `"not"` gate fails when its one input does not fail. An `"xor"` gate fails when exactly one of its two inputs fails.
+
+| A | B | XOR | NOT A |
+|---|---|-----|-------|
+| 0 | 0 | 0 | 1 |
+| 0 | 1 | 1 | 1 |
+| 1 | 0 | 1 | 0 |
+| 1 | 1 | 0 | 0 |
+
+```{r}
+nodes <- data.frame(
+  id = 1:5,
+  event = c("Backup carries load", "Main down, backup up", "Main fails",
+            "Backup works", "Backup fails"),
+  type = c("top", "and", "basic", "not", "basic")
+)
+edges <- data.frame(from = c(1, 2, 2, 4), to = c(2, 3, 4, 5))
+
+concentrate(curate(nodes, edges))
+```
+
+Cut sets of these trees can hold a **negated event**, written `!A`, which means that A does not happen. `concentrate()` adds a message: the top event happens exactly when one of the cut sets does, but a shorter list may exist. An XOR gate gives `Feed A*!Feed B` and `!Feed A*Feed B`.
+
+## Basic events
+
+Basic events have `type = "basic"`. Before version 0.2.0, they were typed `"not"`. Old trees still work. A node typed `"not"` that has no children is read as a basic event, with one message per session. Use `"basic"` in new trees.
+
+## Event names
+
+Names can hold spaces, dashes and digits, such as `Pump 1`, `Grid-1` and `2B`. Only names that hold a backtick or a `*`, start with `!`, or are `not`, `xor` or `vote` are refused.
+
+## One gate used twice
+
+Gates are identified by name. A leaf that carries a gate's name stands for that gate. Here, "Power loss" is a gate, and a leaf with the same name sits inside "Cooling loss".
+
+```{r}
+nodes <- data.frame(
+  id = 1:8,
+  event = c("Site down", "Site fails", "Power loss", "Cooling loss", "Grid-1",
+            "Generator 2", "Power loss", "Chiller"),
+  type = c("top", "and", "or", "or", "basic", "basic", "basic", "basic")
+)
+edges <- data.frame(from = c(1, 2, 2, 3, 3, 4, 4), to = c(2, 3, 4, 5, 6, 7, 8))
+
+concentrate(curate(nodes, edges))
+```
+
+## Plotting
+
+`plot()` draws a voting gate and a house event with their own shapes. Short names fit inside the shapes. In this tree, cooling is lost (`T`) when at least 2 of 3 pumps fail (`P1`, `P2`, `P3`) while the backup is in repair (`BR`), which it is today.
+
+```{r}
+nodes <- data.frame(
+  id = 1:7,
+  event = c("T", "G1", "G2", "P1", "P2", "P3", "BR"),
+  type = c("top", "and", "vote", "basic", "basic", "basic", "true"),
+  k = c(NA, NA, 2, NA, NA, NA, NA)
+)
+edges <- data.frame(from = c(1, 2, 2, 3, 3, 3), to = c(2, 3, 7, 4, 5, 6))
+
+plot(illustrate(nodes, edges, type = "all"))
+```
