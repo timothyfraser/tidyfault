@@ -11,7 +11,10 @@
 #'   \code{f} (extra columns are ignored): a one-row data frame or tibble, or a
 #'   named numeric vector. With \code{time}, the values are failure rates
 #'   (events per hour, by default); without it, they are failure
-#'   probabilities.
+#'   probabilities. Or an event table, one row per basic event, with columns
+#'   \code{event}, \code{dist}, \code{p1} and \code{p2}; see
+#'   \code{\link{quantify_ci}} for the distributions. An event table needs
+#'   \code{time}.
 #' @param cut (Optional) The share to cut each value by, in \code{(0, 1]}: each
 #'   event's value is multiplied by \code{1 - cut}. Default \code{0.05} (a 5\%
 #'   cut). \code{cut = 1} removes the event entirely.
@@ -50,15 +53,19 @@
 #'       value.
 #'   }
 #'
-#' @details The baseline and every what-if go through \code{quantify(f, prob =
-#'   TRUE)} in one call, so the exact (truth-table) top event probability is
-#'   used throughout. The cut is applied to the value in \code{data} before any
-#'   conversion: with \code{time}, the rate is cut and then turned into a
-#'   probability, which is what a fix to a component does.
+#' @details A cut is a rate factor of \code{1 - cut}. For an exponential event
+#'   it multiplies the failure rate, as before. For a Weibull, lognormal or
+#'   normal event it divides the life by \code{1 - cut}, so a cut of 0.9 always
+#'   means the event fails ten times more slowly; \code{cut = 1} means it never
+#'   fails. The cut is applied to the event before it becomes a probability of
+#'   failing by \code{time}, which is what a fix to a component does. The
+#'   baseline and every what-if go through \code{quantify(f, prob = TRUE)}, so
+#'   the exact (truth-table) top event probability is used throughout.
 #'
 #'   With \code{ci = TRUE}, the baseline and every what-if share the same
-#'   random draws (common random numbers), so the intervals can be compared
-#'   row to row.
+#'   random draws (common random numbers), so the intervals can be compared row
+#'   to row. \code{\link{quantify_ci}} describes the three layers of
+#'   uncertainty and their limits.
 #'
 #' @seealso \code{\link{quantify}} for the top event probability,
 #'   \code{\link{quantify_when}} for scenarios over time,
@@ -99,18 +106,21 @@ quantify_if = function(f, data, cut = 0.05, time = NULL, events = NULL, ci = FAL
   if (!is.function(f))
     stop("`f` must be a function from formulate().", call. = FALSE)
   fargs = methods::formalArgs(f)
-  if (!is.data.frame(data) && !(is.numeric(data) && !is.null(names(data))))
-    stop("`data` must be a one-row data frame or a named numeric vector, ",
-         "one value per basic event.", call. = FALSE)
+  table = is_event_table(data)
+  if (!table) {
+    if (!is.data.frame(data) && !(is.numeric(data) && !is.null(names(data))))
+      stop("`data` must be a one-row data frame or a named numeric vector, ",
+           "one value per basic event.", call. = FALSE)
 
-  missing = setdiff(fargs, names(data))
-  if (length(missing) > 0)
-    stop("`data` must have a column for every basic event of `f`. Missing: ",
-         paste(missing, collapse = ", "), ".", call. = FALSE)
-  # Extra columns (an id, a label) are ignored. Keep data's column order: it
-  # fixes the order of the random draws when ci = TRUE.
-  values = one_row_values(data[names(data)[names(data) %in% fargs]],
-                          arg = "data", fun = "quantify_if")
+    missing = setdiff(fargs, names(data))
+    if (length(missing) > 0)
+      stop("`data` must have a column for every basic event of `f`. Missing: ",
+           paste(missing, collapse = ", "), ".", call. = FALSE)
+    # Extra columns (an id, a label) are ignored. Keep data's column order: it
+    # fixes the order of the random draws when ci = TRUE.
+    values = one_row_values(data[names(data)[names(data) %in% fargs]],
+                            arg = "data", fun = "quantify_if")
+  }
 
   if (is.null(events)) {
     events = fargs
@@ -137,10 +147,10 @@ quantify_if = function(f, data, cut = 0.05, time = NULL, events = NULL, ci = FAL
     stop("`time` must be a single positive number, or NULL when `data` holds probabilities.",
          call. = FALSE)
 
-  if (any(values < 0))
+  if (!table && any(values < 0))
     stop("`data` values must be non-negative. Negative: ",
          paste(names(values)[values < 0], collapse = ", "), ".", call. = FALSE)
-  if (is.null(time) && any(values > 1))
+  if (!table && is.null(time) && any(values > 1))
     stop("Without `time`, `data` must hold probabilities in [0, 1]. Above 1: ",
          paste(names(values)[values > 1], collapse = ", "),
          ". If these are failure rates, pass `time`.", call. = FALSE)
@@ -148,17 +158,22 @@ quantify_if = function(f, data, cut = 0.05, time = NULL, events = NULL, ci = FAL
   if (!is.logical(ci) || length(ci) != 1 || is.na(ci))
     stop("`ci` must be TRUE or FALSE.", call. = FALSE)
 
+  # An event table is cut through its multipliers, wide data through its values.
+  if (table) {
+    spec = event_spec(f, data, time)
+    values = stats::setNames(rep(1, length(spec$events)), spec$events)
+  }
   # Row 1 is the baseline; row i + 1 cuts events[i] alone.
   m = matrix(values, nrow = length(events) + 1, ncol = length(values), byrow = TRUE,
              dimnames = list(NULL, names(values)))
   for (i in seq_along(events)) m[i + 1, events[i]] = m[i + 1, events[i]] * (1 - cut)
-  # The interval is drawn on the values before any conversion, as the cut is.
-  if (ci)
-    interval = quantify_ci(f = f, data = as.data.frame(m), n = n, cv = cv, time = time,
-                           level = level, seed = seed)
-  if (!is.null(time)) m[] = stats::pexp(q = time, rate = m)
+  spec = if (table) spec_scenarios(spec, mult = m) else event_spec(f, as.data.frame(m), time)
 
-  p = quantify(f = f, newdata = as.data.frame(m), prob = TRUE)
+  if (ci) {
+    check_ci_args(n = n, cv = cv, level = level, seed = seed)
+    interval = run_draws(f, spec, n = n, cv = cv, seed = seed, summarise = TRUE, level = level)
+  }
+  p = spec_point(f, spec)
   baseline = p[1]
 
   out = tibble::tibble(

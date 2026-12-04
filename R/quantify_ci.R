@@ -2,10 +2,9 @@
 #'
 #' Puts an uncertainty interval around the probability of the top event. We
 #' rarely know a failure rate exactly, so \code{quantify_ci()} draws \code{n}
-#' plausible values for each basic event from a Normal distribution centered on
-#' its estimate (standard deviation \code{cv} times the estimate, floored at
-#' zero), evaluates the top event for every draw, and reports the median and
-#' the central \code{level} interval. It is the uncertainty engine behind
+#' plausible versions of each basic event's failure rate (or life), evaluates
+#' the top event for every draw, and reports the median and the central
+#' \code{level} interval. It is the uncertainty engine behind
 #' \code{quantify_if(ci = TRUE)} and \code{quantify_when(ci = TRUE)}.
 #'
 #' @param f (Required) Function from \code{formulate()}, with one argument per
@@ -16,19 +15,28 @@
 #'   failure rates (events per hour, by default); without it, they are failure
 #'   probabilities. An optional \code{scenario} column and an optional
 #'   \code{time} column pass through to the result; other extra columns are
-#'   ignored.
+#'   ignored. Or an event table, one row per basic event, with columns
+#'   \code{event}, \code{dist}, \code{p1} and \code{p2}. \code{dist} is the
+#'   event's life distribution and \code{p1}, \code{p2} are its parameters
+#'   (table below). Give the numbers in the units of \code{time}; the package
+#'   converts nothing. An event table needs \code{time}.
 #' @param n (Optional) The number of draws (simulated worlds) per row. Default
 #'   \code{1000}.
-#' @param cv (Optional) The coefficient of variation: the standard deviation of
-#'   each draw as a share of its value. Default \code{0.2} (+/- 20\%). Use
-#'   \code{0} for no uncertainty.
+#' @param cv (Optional) How uncertain the numbers are, as a coefficient of
+#'   variation. Each draw multiplies every event's failure rate (or divides its
+#'   life) by a factor from a Normal with mean 1 and standard deviation
+#'   \code{cv}. The default, \code{0.2}, is a cautious band of plus or minus 20\%
+#'   for when you do not know how good your numbers are; it is an assumption,
+#'   not an interval taken from data. Use \code{0} for no uncertainty. Above
+#'   about 1/3 the Normal starts to draw negative rates, which are set to zero.
 #' @param time (Optional) One or more non-negative times, in the same unit as
-#'   the rates (hours, the reliability-engineering convention; 8,760 hours is
-#'   one year). If given, \code{data} holds failure rates, every row is
-#'   evaluated at every time, and each drawn rate becomes the probability of
-#'   failing by that time, \code{pexp(time, rate)}. Leave it \code{NULL} when
-#'   \code{data} already has a \code{time} column (per-row times), or when
-#'   \code{data} holds probabilities.
+#'   the rates or lives (hours, the reliability-engineering convention; 8,760
+#'   hours is one year). Every basic event shares the same \code{time}. If
+#'   given, \code{data} holds failure rates (or is an event table), every row is
+#'   evaluated at every time, and each event's parameters give its probability
+#'   of failing by that time. Leave it \code{NULL} when \code{data} already has
+#'   a \code{time} column (per-row times), or when \code{data} holds
+#'   probabilities (deprecated). An event table always needs \code{time}.
 #' @param level (Optional) The coverage of the interval, in \code{(0, 1)}.
 #'   Default \code{0.90}: \code{lower} and \code{upper} are the 5th and 95th
 #'   percentiles of the draws.
@@ -52,12 +60,37 @@
 #'   and \code{time} as above, \code{sim} (the draw, \code{1} to \code{n}) and
 #'   \code{p_top} for that draw.
 #'
-#' @details For each basic event and each draw, \code{quantify_ci()} draws one
+#' @details \strong{Three layers.} Layer 1, optional: the numbers are
+#'   uncertain (\code{cv}). Layer 2, always: each event's parameters give its
+#'   probability of having failed by \code{time}. Layer 3, optional, in
+#'   \code{\link{quantify_sim}}: each event has failed by that time or has not.
+#'
+#'   \strong{Distributions.} In an event table, \code{dist} is one of:
+#'   \tabular{llll}{
+#'     \code{dist} \tab \code{p1} \tab \code{p2} \tab Probability of failing by \code{t} \cr
+#'     \code{"exponential"} \tab lambda, the failure rate \tab not used \tab \code{pexp(t, rate = p1)} \cr
+#'     \code{"weibull"} \tab c, the characteristic life \tab m, the shape \tab \code{pweibull(t, shape = p2, scale = p1)} \cr
+#'     \code{"gamma"} \tab lambda, the rate \tab k, the shape \tab \code{pgamma(t, shape = p2, rate = p1)} \cr
+#'     \code{"lognormal"} \tab t50, the median life \tab sigma \tab \code{plnorm(t, meanlog = log(p1), sdlog = p2)} \cr
+#'     \code{"normal"} \tab mu, the mean life \tab sigma, the standard deviation \tab \code{pnorm(t, mean = p1, sd = p2)}
+#'   }
+#'   These are R's own distribution functions with the parameters as the
+#'   reliability literature writes them. If you have a mean life (MTTF)
+#'   instead: exponential lambda = 1 / MTTF; Weibull c = MTTF / gamma(1 + 1/m);
+#'   gamma lambda = k / MTTF; lognormal t50 = MTTF * exp(-sigma^2 / 2); normal
+#'   mu = MTTF.
+#'
+#'   \strong{The rate factor.} A what-if multiplier, a cut and an uncertainty
+#'   draw are all one number, a factor that makes the event fail that many times
+#'   as fast: it multiplies a rate and divides a life. Time is never changed. For
+#'   an exponential event this is exactly the rate times the factor; for a
+#'   Weibull, lognormal or normal event the life is divided by it. A factor of 0
+#'   means the event never fails.
+#'
+#'   For each basic event and each draw, \code{quantify_ci()} draws one
 #'   standard Normal value \code{z} and forms the noise factor
-#'   \code{max(1 + cv * z, 0)}. Each value is multiplied by its noise factor,
-#'   which is the same as drawing from \code{Normal(mean = value, sd = cv *
-#'   value)} and flooring at zero. Drawn probabilities are capped at 1; drawn
-#'   rates need no cap, because \code{pexp()} turns them into probabilities.
+#'   \code{max(1 + cv * z, 0)}, the rate factor of layer 1. Drawn probabilities
+#'   (data with no \code{time}) are capped at 1.
 #'
 #'   \strong{Common random numbers.} The noise factors are drawn \emph{once},
 #'   an \code{n} by events matrix, and every row of \code{data} (every
@@ -67,13 +100,20 @@
 #'   themselves, not from different random draws, which makes comparisons much
 #'   sharper for the same \code{n}.
 #'
-#'   The noise is drawn event by event (all \code{n} draws for the first event
-#'   column of \code{data}, then the next), in the order the events' columns
-#'   appear in \code{data}, so the same seed and the same \code{data} give the
-#'   same draws. All \code{n * nrow(data)} rows go through \code{quantify(f,
-#'   prob = TRUE)} in one call.
+#'   The noise is drawn event by event (all \code{n} draws for the first event,
+#'   then the next), in the order of the rows of an event table or the columns
+#'   of \code{data}, so the same seed and the same \code{data} give the same
+#'   draws. Large runs are evaluated in blocks of rows, which changes memory use
+#'   but never the numbers.
 #'
-#' @seealso \code{\link{quantify_when}} for scenarios over time,
+#'   \strong{Limits.} The default \code{cv} is an assumption, not something
+#'   estimated from data. Each event's uncertainty is drawn separately, so
+#'   errors in two events are never correlated. Events fail independently of
+#'   each other. Only the first parameter of an event (\code{p1}) is uncertain;
+#'   \code{p2}, such as a Weibull shape, is taken as known.
+#'
+#' @seealso \code{\link{quantify_sim}} for the draws themselves,
+#'   \code{\link{quantify_when}} for scenarios over time,
 #'   \code{\link{quantify_if}} for one-at-a-time cuts,
 #'   \code{\link{quantify}} for the top event probability.
 #'
@@ -105,122 +145,11 @@
 #'
 #' # Every draw, for a histogram of the risk
 #' quantify_ci(f, rates, time = 8760, n = 200, seed = 1, draws = TRUE)
-#'
-#' # Probabilities instead of rates: leave out `time`
-#' quantify_ci(f, it_security_probs, n = 200, seed = 1)
 quantify_ci = function(f, data, n = 1000, cv = 0.2, time = NULL, level = 0.90,
                        seed = NULL, draws = FALSE) {
-  if (!is.function(f))
-    stop("`f` must be a function from formulate().", call. = FALSE)
-  fargs = methods::formalArgs(f)
-  if (is.numeric(data) && !is.null(names(data)) && !is.data.frame(data))
-    data = tibble::as_tibble(as.list(data))
-  if (!is.data.frame(data))
-    stop("`data` must be a data frame (one row per scenario) or a named numeric vector, ",
-         "one value per basic event.", call. = FALSE)
-  if (nrow(data) == 0)
-    stop("`data` has no rows.", call. = FALSE)
-
-  missing = setdiff(fargs, names(data))
-  if (length(missing) > 0)
-    stop("`data` must have a column for every basic event of `f`. Missing: ",
-         paste(missing, collapse = ", "), ".", call. = FALSE)
-  # The events in the order their columns appear in `data`: this fixes which
-  # column of noise goes to which event, so the same seed gives the same draws.
-  events = names(data)[names(data) %in% fargs]
-  is_num = vapply(data[events], is.numeric, logical(1))
-  if (!all(is_num))
-    stop("`data` event columns must be numeric. Not numeric: ",
-         paste(events[!is_num], collapse = ", "), ".", call. = FALSE)
-  values = as.matrix(data[events])
-  storage.mode(values) = "double"
-  if (any(!is.finite(values)) || any(values < 0))
-    stop("`data` values must be finite and non-negative.", call. = FALSE)
-
-  has_scenario = "scenario" %in% names(data)
-  has_time = "time" %in% names(data) && !("time" %in% fargs)
-  if (has_time && !is.null(time))
-    stop("`data` already has a `time` column; leave `time` NULL, or drop the column.",
-         call. = FALSE)
-  if (!is.null(time) && !valid_times(time))
-    stop("`time` must be one or more finite, non-negative numbers (hours, by default), ",
-         "or NULL when `data` holds probabilities.", call. = FALSE)
-  if (has_time && !valid_times(data$time))
-    stop("The `time` column of `data` must hold finite, non-negative numbers.", call. = FALSE)
-  rates = has_time || !is.null(time)
-  if (!rates && any(values > 1))
-    stop("Without `time`, `data` must hold probabilities in [0, 1]. Above 1: ",
-         paste(events[colSums(values > 1) > 0], collapse = ", "),
-         ". If these are failure rates, pass `time`.", call. = FALSE)
-
+  spec = event_spec(f, data, time)
   check_ci_args(n = n, cv = cv, level = level, seed = seed)
   if (!is.logical(draws) || length(draws) != 1 || is.na(draws))
     stop("`draws` must be TRUE or FALSE.", call. = FALSE)
-  n = as.integer(n)
-
-  # The rows to evaluate: every row of `data`, crossed with `time` if given.
-  keys = list()
-  if (!is.null(time)) {
-    row = rep(seq_len(nrow(data)), each = length(time))
-    t = rep(as.numeric(time), times = nrow(data))
-  } else {
-    row = seq_len(nrow(data))
-    t = if (has_time) as.numeric(data$time) else NULL
-  }
-  if (has_scenario) keys$scenario = data$scenario[row]
-  if (rates) keys$time = t
-  keys = tibble::as_tibble(keys, .rows = length(row))
-  values = values[row, , drop = FALSE]
-  r = nrow(values)
-
-  if (!is.null(seed)) set.seed(seed)
-  # One noise factor per draw (row) x event (column), drawn event by event.
-  # Every row of `data` reuses these same factors: common random numbers.
-  k = length(events)
-  z = matrix(stats::rnorm(n * k), nrow = n, ncol = k)
-  noise = pmax(1 + cv * z, 0)
-
-  # Rows ordered by input row, then by draw.
-  big = noise[rep(seq_len(n), times = r), , drop = FALSE] *
-    values[rep(seq_len(r), each = n), , drop = FALSE]
-  if (rates) {
-    big[] = stats::pexp(q = rep(t, each = n), rate = big)
-  } else {
-    big[] = pmin(big, 1)
-  }
-  colnames(big) = events
-  p = quantify(f = f, newdata = as.data.frame(big), prob = TRUE)
-
-  if (draws)
-    return(tibble::tibble(keys[rep(seq_len(r), each = n), , drop = FALSE],
-                          sim = rep(seq_len(n), times = r), p_top = p))
-
-  probs = round(c((1 - level) / 2, (1 + level) / 2), 12)
-  pm = matrix(p, nrow = n)   # column j holds the n draws of row j
-  tibble::tibble(
-    keys,
-    p_top = apply(pm, 2, stats::median),
-    lower = apply(pm, 2, stats::quantile, probs = probs[1], names = FALSE),
-    upper = apply(pm, 2, stats::quantile, probs = probs[2], names = FALSE)
-  )
-}
-
-# TRUE when x is a non-empty numeric vector of finite, non-negative times.
-valid_times = function(x) {
-  is.numeric(x) && length(x) >= 1 && all(is.finite(x)) && all(x >= 0)
-}
-
-# The uncertainty arguments shared by quantify_ci(), quantify_if() and
-# quantify_when(); seeds nothing, only checks.
-check_ci_args = function(n, cv, level, seed) {
-  if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 1 || n != round(n))
-    stop("`n` must be a single whole number >= 1, the number of draws.", call. = FALSE)
-  if (!is.numeric(cv) || length(cv) != 1 || !is.finite(cv) || cv < 0)
-    stop("`cv` must be a single non-negative number (0.2 means +/- 20%).", call. = FALSE)
-  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1)
-    stop("`level` must be a single number in (0, 1), the coverage of the interval ",
-         "(0.90 gives the 5th to 95th percentiles).", call. = FALSE)
-  if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed)))
-    stop("`seed` must be a single number, or NULL.", call. = FALSE)
-  invisible(TRUE)
+  run_draws(f, spec, n = n, cv = cv, seed = seed, summarise = !draws, level = level)
 }

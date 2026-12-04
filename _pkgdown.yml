@@ -100,6 +100,7 @@ reference:
       - quantify_if
       - quantify_when
       - quantify_ci
+      - quantify_sim
   - title: Example fault trees
     desc: Node and edge tables for the bundled example fault trees.
     contents:

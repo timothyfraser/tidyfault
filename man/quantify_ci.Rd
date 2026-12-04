@@ -25,22 +25,31 @@ single row. With \code{time} (or a \code{time} column), the values are
 failure rates (events per hour, by default); without it, they are failure
 probabilities. An optional \code{scenario} column and an optional
 \code{time} column pass through to the result; other extra columns are
-ignored.}
+ignored. Or an event table, one row per basic event, with columns
+\code{event}, \code{dist}, \code{p1} and \code{p2}. \code{dist} is the
+event's life distribution and \code{p1}, \code{p2} are its parameters
+(table below). Give the numbers in the units of \code{time}; the package
+converts nothing. An event table needs \code{time}.}
 
 \item{n}{(Optional) The number of draws (simulated worlds) per row. Default
 \code{1000}.}
 
-\item{cv}{(Optional) The coefficient of variation: the standard deviation of
-each draw as a share of its value. Default \code{0.2} (+/- 20\\%). Use
-\code{0} for no uncertainty.}
+\item{cv}{(Optional) How uncertain the numbers are, as a coefficient of
+variation. Each draw multiplies every event's failure rate (or divides its
+life) by a factor from a Normal with mean 1 and standard deviation
+\code{cv}. The default, \code{0.2}, is a cautious band of plus or minus 20\\%
+for when you do not know how good your numbers are; it is an assumption,
+not an interval taken from data. Use \code{0} for no uncertainty. Above
+about 1/3 the Normal starts to draw negative rates, which are set to zero.}
 
 \item{time}{(Optional) One or more non-negative times, in the same unit as
-the rates (hours, the reliability-engineering convention; 8,760 hours is
-one year). If given, \code{data} holds failure rates, every row is
-evaluated at every time, and each drawn rate becomes the probability of
-failing by that time, \code{pexp(time, rate)}. Leave it \code{NULL} when
-\code{data} already has a \code{time} column (per-row times), or when
-\code{data} holds probabilities.}
+the rates or lives (hours, the reliability-engineering convention; 8,760
+hours is one year). Every basic event shares the same \code{time}. If
+given, \code{data} holds failure rates (or is an event table), every row is
+evaluated at every time, and each event's parameters give its probability
+of failing by that time. Leave it \code{NULL} when \code{data} already has
+a \code{time} column (per-row times), or when \code{data} holds
+probabilities (deprecated). An event table always needs \code{time}.}
 
 \item{level}{(Optional) The coverage of the interval, in \code{(0, 1)}.
 Default \code{0.90}: \code{lower} and \code{upper} are the 5th and 95th
@@ -71,19 +80,43 @@ and \code{time} as above, \code{sim} (the draw, \code{1} to \code{n}) and
 \description{
 Puts an uncertainty interval around the probability of the top event. We
 rarely know a failure rate exactly, so \code{quantify_ci()} draws \code{n}
-plausible values for each basic event from a Normal distribution centered on
-its estimate (standard deviation \code{cv} times the estimate, floored at
-zero), evaluates the top event for every draw, and reports the median and
-the central \code{level} interval. It is the uncertainty engine behind
+plausible versions of each basic event's failure rate (or life), evaluates
+the top event for every draw, and reports the median and the central
+\code{level} interval. It is the uncertainty engine behind
 \code{quantify_if(ci = TRUE)} and \code{quantify_when(ci = TRUE)}.
 }
 \details{
+\strong{Three layers.} Layer 1, optional: the numbers are
+uncertain (\code{cv}). Layer 2, always: each event's parameters give its
+probability of having failed by \code{time}. Layer 3, optional, in
+\code{\link{quantify_sim}}: each event has failed by that time or has not.
+
+\strong{Distributions.} In an event table, \code{dist} is one of:
+\tabular{llll}{
+\code{dist} \tab \code{p1} \tab \code{p2} \tab Probability of failing by \code{t} \cr
+\code{"exponential"} \tab lambda, the failure rate \tab not used \tab \code{pexp(t, rate = p1)} \cr
+\code{"weibull"} \tab c, the characteristic life \tab m, the shape \tab \code{pweibull(t, shape = p2, scale = p1)} \cr
+\code{"gamma"} \tab lambda, the rate \tab k, the shape \tab \code{pgamma(t, shape = p2, rate = p1)} \cr
+\code{"lognormal"} \tab t50, the median life \tab sigma \tab \code{plnorm(t, meanlog = log(p1), sdlog = p2)} \cr
+\code{"normal"} \tab mu, the mean life \tab sigma, the standard deviation \tab \code{pnorm(t, mean = p1, sd = p2)}
+}
+These are R's own distribution functions with the parameters as the
+reliability literature writes them. If you have a mean life (MTTF)
+instead: exponential lambda = 1 / MTTF; Weibull c = MTTF / gamma(1 + 1/m);
+gamma lambda = k / MTTF; lognormal t50 = MTTF * exp(-sigma^2 / 2); normal
+mu = MTTF.
+
+\strong{The rate factor.} A what-if multiplier, a cut and an uncertainty
+draw are all one number, a factor that makes the event fail that many times
+as fast: it multiplies a rate and divides a life. Time is never changed. For
+an exponential event this is exactly the rate times the factor; for a
+Weibull, lognormal or normal event the life is divided by it. A factor of 0
+means the event never fails.
+
 For each basic event and each draw, \code{quantify_ci()} draws one
 standard Normal value \code{z} and forms the noise factor
-\code{max(1 + cv * z, 0)}. Each value is multiplied by its noise factor,
-which is the same as drawing from \code{Normal(mean = value, sd = cv *
-  value)} and flooring at zero. Drawn probabilities are capped at 1; drawn
-rates need no cap, because \code{pexp()} turns them into probabilities.
+\code{max(1 + cv * z, 0)}, the rate factor of layer 1. Drawn probabilities
+(data with no \code{time}) are capped at 1.
 
 \strong{Common random numbers.} The noise factors are drawn \emph{once},
 an \code{n} by events matrix, and every row of \code{data} (every
@@ -93,11 +126,17 @@ spread, but the differences between rows come only from the rows
 themselves, not from different random draws, which makes comparisons much
 sharper for the same \code{n}.
 
-The noise is drawn event by event (all \code{n} draws for the first event
-column of \code{data}, then the next), in the order the events' columns
-appear in \code{data}, so the same seed and the same \code{data} give the
-same draws. All \code{n * nrow(data)} rows go through \code{quantify(f,
-  prob = TRUE)} in one call.
+The noise is drawn event by event (all \code{n} draws for the first event,
+then the next), in the order of the rows of an event table or the columns
+of \code{data}, so the same seed and the same \code{data} give the same
+draws. Large runs are evaluated in blocks of rows, which changes memory use
+but never the numbers.
+
+\strong{Limits.} The default \code{cv} is an assumption, not something
+estimated from data. Each event's uncertainty is drawn separately, so
+errors in two events are never correlated. Events fail independently of
+each other. Only the first parameter of an event (\code{p1}) is uncertain;
+\code{p2}, such as a Weibull shape, is taken as known.
 }
 \examples{
 library(dplyr)
@@ -122,11 +161,9 @@ quantify_ci(f, rates, time = c(1, 2, 5) * 8760, seed = 1)
 
 # Every draw, for a histogram of the risk
 quantify_ci(f, rates, time = 8760, n = 200, seed = 1, draws = TRUE)
-
-# Probabilities instead of rates: leave out `time`
-quantify_ci(f, it_security_probs, n = 200, seed = 1)
 }
 \seealso{
+\code{\link{quantify_sim}} for the draws themselves,
 \code{\link{quantify_when}} for scenarios over time,
 \code{\link{quantify_if}} for one-at-a-time cuts,
 \code{\link{quantify}} for the top event probability.
