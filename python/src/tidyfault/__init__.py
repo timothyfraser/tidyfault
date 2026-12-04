@@ -24,7 +24,7 @@ from .simulate import simulate
 from .tabulate import tabulate
 from .tree import GATE_TYPES, NODE_TYPES, as_edges, as_nodes, as_tree, tree_types, validate_tree
 
-__version__ = "0.1.0"  # tracks the R package version it was ported from
+__version__ = "0.2.0"  # tracks the R package version it was ported from
 
 __all__ = [
     # R exports ported so far (same names as R)
