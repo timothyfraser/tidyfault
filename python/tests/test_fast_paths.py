@@ -76,7 +76,7 @@ def _and_of_ors(n_gates, width):
         edges.append((2, gid))
         nid += 1
         for w in range(width):
-            nodes.append((nid, f"E{g:02d}_{w}", "not"))
+            nodes.append((nid, f"E{g:02d}_{w}", "basic"))
             edges.append((gid, nid))
             nid += 1
     return _tree(nodes, edges)

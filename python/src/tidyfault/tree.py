@@ -1,13 +1,15 @@
 """The tidyfault data model: a fault tree is two tidy tables.
 
 ``nodes``  one row per node: ``id`` (unique), ``event`` (name; a basic event may
-           appear on several nodes, each with its own id), ``type`` (``"top"``,
-           ``"and"``, ``"or"`` or ``"not"``; ``"not"`` means "not a gate", i.e. a
-           basic event).
+           appear on several nodes, each with its own id), ``type`` (one of
+           ``NODE_TYPES``: ``"top"``, ``"and"``, ``"or"``, ``"not"``, ``"xor"``,
+           ``"vote"``, ``"basic"``, ``"true"``, ``"false"``). ``"basic"`` is a basic
+           event; ``"not"`` is the NOT gate. A node typed ``"not"`` with no children
+           is still read as a basic event (see :func:`as_tree`).
 ``edges``  one row per directed link, ``from`` (parent id) -> ``to`` (child id).
 
-R stores ``type`` as a factor with levels ``top, and, or, not``; here it is a
-pandas Categorical with the same categories in the same order.
+R stores ``type`` as a factor; a Categorical ``type`` stays a Categorical here
+and text stays text.
 
 The top event is not a gate (SPEC TF4.2): there is exactly one ``top`` node, it
 has exactly one child, and that child is an ``and``/``or`` gate. R's
@@ -18,12 +20,28 @@ every other problem it finds.
 
 from __future__ import annotations
 
+import warnings
+
 import pandas as pd
 
 NODE_COLUMNS = ("id", "event", "type")
 EDGE_COLUMNS = ("from", "to")
-NODE_TYPES = ("top", "and", "or", "not")   # R factor levels, in R's order
-GATE_TYPES = ("top", "and", "or")          # node types that have children
+NODE_TYPES = ("top", "and", "or", "not", "xor", "vote", "basic", "true", "false")
+GATE_TYPES = ("top", "and", "or", "not", "xor", "vote")   # node types that have children
+LEAF_TYPES = ("basic", "true", "false")                   # node types that never do
+UNSUPPORTED_TYPES = ("not", "xor", "vote", "true", "false")   # known, but curate() cannot build them yet
+
+_LEGACY_WARNED = False   # one warning per process, like R's once-per-session message
+
+
+def tree_types():
+    """The node types a fault tree can have (R's ``tree_types()``)."""
+    return list(NODE_TYPES)
+
+
+def _reset_legacy_warning():
+    global _LEGACY_WARNED
+    _LEGACY_WARNED = False
 
 
 def _frame(data, what):
@@ -35,19 +53,94 @@ def _frame(data, what):
         raise TypeError(f"{what} must be a DataFrame or something pandas can build one from") from exc
 
 
-def as_nodes(data) -> pd.DataFrame:
+def as_nodes(data, edges=None) -> pd.DataFrame:
     """Return ``data`` as a nodes table: columns ``id, event, type`` (extra columns
-    kept), ``type`` as a Categorical with R's levels ``top, and, or, not``."""
+    kept), ``type`` in lower case and one of ``NODE_TYPES``. A Categorical ``type``
+    stays Categorical; text stays text. With ``edges``, a node typed ``"not"`` that
+    has no children is read as a basic event (``"basic"``), with one
+    ``UserWarning`` per process."""
+    global _LEGACY_WARNED
     df = _frame(data, "nodes")
     missing = [c for c in NODE_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"nodes is missing column(s) {missing}; need {list(NODE_COLUMNS)}")
-    bad = sorted(set(df["type"].astype(str)) - set(NODE_TYPES))
+    raw = df["type"]
+    typ = raw.astype(object).map(lambda v: v.lower() if isinstance(v, str) else v)
+    bad = sorted({str(v) for v in typ if not isinstance(v, str) or v not in NODE_TYPES})
     if bad:
-        raise ValueError(f"nodes$type has value(s) {bad}; allowed: {list(NODE_TYPES)}")
-    df["type"] = pd.Categorical(df["type"].astype(str), categories=list(NODE_TYPES))
+        raise ValueError(f"unknown node type {bad}; `type` must be one of {list(NODE_TYPES)}")
+    legacy = pd.Series(False, index=df.index)
+    if edges is not None:
+        n_child = df["id"].map(edges["from"].value_counts()).fillna(0).astype(int)
+        legacy = (typ == "not") & (n_child == 0)
+        if legacy.any():
+            if not _LEGACY_WARNED:
+                _LEGACY_WARNED = True
+                warnings.warn('A node of type "not" with no children is read as a basic event '
+                              '(type "basic"). "not" now names the NOT gate; use "basic" for '
+                              "basic events.", UserWarning, stacklevel=3)
+            typ = typ.where(~legacy, "basic")
+    if isinstance(raw.dtype, pd.CategoricalDtype):
+        old = [str(c).lower() for c in raw.cat.categories]
+        if legacy.any() and "not" not in set(typ):
+            old = ["basic" if c == "not" else c for c in old]
+        cats = list(dict.fromkeys(old + list(typ.unique())))
+        df["type"] = pd.Categorical(typ, categories=cats)
+    else:
+        df["type"] = typ.astype(str)
     df["event"] = df["event"].astype(str)
     return df
+
+
+def as_tree(nodes, edges) -> pd.DataFrame:
+    """Check and normalise the two tables of a tree (R's ``as_tree()``). Returns
+    ``nodes`` with ``type`` in lower case and old basic events (type ``"not"``,
+    no children) read as ``"basic"``. Raises ``ValueError`` for an unknown type,
+    a ``basic``/``true``/``false`` node with children, a gate name used with two
+    types, or an event name that cannot appear in a cut set."""
+    edges = as_edges(edges)
+    df = as_nodes(nodes, edges)
+    typ = df["type"].astype(str)
+    n_child = df["id"].map(edges["from"].value_counts()).fillna(0).astype(int)
+    event = df["event"]
+    leaf = typ.isin(LEAF_TYPES)
+    if (leaf & (n_child > 0)).any():
+        i = int((leaf & (n_child > 0)).to_numpy().argmax())
+        k = int(n_child.iloc[i])
+        raise ValueError(f"tidyfault: the {typ.iloc[i]} event `{event.iloc[i]}` has {k} "
+                         f"child{'ren' if k > 1 else ''} but a {typ.iloc[i]} event cannot have any. "
+                         'Give it type "and" or "or" if it is a gate.')
+    gate = ~leaf
+    for name in dict.fromkeys(event[gate]):
+        kinds = list(dict.fromkeys(typ[gate & (event == name)]))
+        if len(kinds) > 1:
+            listed = ", ".join('"' + k + '"' for k in kinds)
+            raise ValueError(f"tidyfault: the gate `{name}` has more than one type ({listed}). "
+                             "Gates are identified by name, so one name needs one type.")
+    check_event_names(event.tolist(), typ.tolist())
+    return df
+
+
+def check_event_names(event, type_) -> bool:
+    """Refuse event names that would break a cut set (R's ``check_event_names()``)."""
+    has_house = any(t in ("true", "false") for t in type_)
+    for ev, t in zip(event, type_):
+        reason = None
+        if ev in ("not", "xor", "vote"):
+            reason = "is reserved for a gate function"
+        if ev.startswith("!"):
+            reason = "starts with `!`, which marks a negated event in a cut set"
+        if "*" in ev:
+            reason = "contains `*`, the separator of cut sets"
+        if "`" in ev:
+            reason = "contains a backtick"
+        if ev.strip() == "" or ev == "nan":
+            reason = "is empty or missing"
+        if has_house and t == "basic" and ev in ("0", "1"):
+            reason = "is a basic event named 0 or 1 in a tree that also has a house event"
+        if reason:
+            raise ValueError(f'tidyfault: the event name "{ev}" {reason}. Rename the event.')
+    return True
 
 
 def as_edges(data) -> pd.DataFrame:
@@ -101,8 +194,8 @@ def top_problem(nodes, edges):
         return None
     if child not in pos_of:
         what = "is not in `nodes`"
-    elif types[pos_of[child]] == "not":
-        what = 'is a basic event (type "not"), not a gate'
+    elif types[pos_of[child]] == "basic":
+        what = 'is a basic event (type "basic"), not a gate'
     else:
         what = f'is of type "{types[pos_of[child]]}", not a gate'
     return (head + f"its only child, {listing}, {what}. "
@@ -116,12 +209,12 @@ def validate_tree(nodes, edges) -> bool:
     ``True`` otherwise. Checks: required columns and node types; unique node
     ids; exactly one ``top`` node, whose one child is an ``and``/``or`` gate
     (SPEC TF4.2, R's ``curate()`` message); every edge endpoint is a known id; every gate
-    (``top``/``and``/``or``) has at least one child; basic events (``not``)
+    (``top``/``and``/``or``/...) has at least one child; basic events (``basic``)
     have no children; and the graph has no cycle. A basic event shared by two
     branches is modelled as in R: the same ``event`` name on two distinct ids.
     """
-    nodes = as_nodes(nodes)
     edges = as_edges(edges)
+    nodes = as_nodes(nodes, edges)
     problems = []
 
     dup = nodes["id"][nodes["id"].duplicated()].tolist()
@@ -143,9 +236,9 @@ def validate_tree(nodes, edges) -> bool:
     childless = [i for i, t in type_of.items() if t in GATE_TYPES and i not in parents]
     if childless:
         problems.append(f"gate/top node id(s) with no children: {childless}")
-    leafy = sorted({i for i in parents if type_of.get(i) == "not"}, key=str)
+    leafy = sorted({i for i in parents if type_of.get(i) in LEAF_TYPES}, key=str)
     if leafy:
-        problems.append(f"basic-event ('not') node id(s) with children: {leafy}")
+        problems.append(f"basic-event ('basic', 'true' or 'false') node id(s) with children: {leafy}")
 
     # cycle check (iterative DFS)
     children = {}

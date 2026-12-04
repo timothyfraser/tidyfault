@@ -27,7 +27,7 @@ def _f_its():
 
 def _f_min():
     nodes = pd.DataFrame({"id": [1, 2, 3, 4], "event": ["T", "G1", "A", "B"],
-                          "type": pd.Categorical(["top", "or", "not", "not"], categories=tf.NODE_TYPES)})
+                          "type": pd.Categorical(["top", "or", "basic", "basic"], categories=tf.NODE_TYPES)})
     edges = pd.DataFrame({"from": [1, 2, 2], "to": [2, 3, 4]})
     return tf.formulate(tf.equate(tf.curate(nodes, edges)))
 

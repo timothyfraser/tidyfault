@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .tree import NODE_COLUMNS, EDGE_COLUMNS, top_problem
+from .tree import NODE_COLUMNS, EDGE_COLUMNS, UNSUPPORTED_TYPES, as_tree, top_problem
 
 # The top event carries no logic (SPEC TF4.2): it has exactly one child, so its
 # set is that one name and there is nothing to join.
@@ -25,6 +25,11 @@ def curate(nodes, edges) -> pd.DataFrame:
     for col in EDGE_COLUMNS:
         if col not in edges.columns:
             raise ValueError(f"curate(): edges is missing column '{col}'")
+    nodes = as_tree(nodes, edges)
+    new = [t for t in UNSUPPORTED_TYPES if (nodes["type"].astype(str) == t).any()]
+    if new:
+        raise ValueError("curate(): node type " + ", ".join(f'"{t}"' for t in new) +
+                         ' is not supported yet. Use only "top", "and", "or" and "basic".')
     problem = top_problem(nodes, edges)
     if problem is not None:
         raise ValueError("curate(): " + problem)
