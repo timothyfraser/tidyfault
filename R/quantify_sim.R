@@ -33,6 +33,14 @@
 #'   and at every time, so draws can be compared across rows. The three layers of
 #'   uncertainty are described in \code{\link{quantify_ci}}.
 #'
+#'   With \code{binomial = TRUE}, each \code{sim} is one simulated system.
+#'   Each basic event has failed by the time or has not. One random number per
+#'   event is used at every time, so an event that has failed stays failed; this
+#'   is the same as giving each event a failure time and asking whether it is
+#'   below \code{time}. The same system is also used in every scenario. To
+#'   estimate a probability, count the systems (take the mean of \code{top});
+#'   never take percentiles of \code{top}, which is only TRUE or FALSE.
+#'
 #'   Counting cannot see rare events: for a top-event probability of one in a
 #'   million, two good digits need about 100 million systems. The exact
 #'   probability, \code{binomial = FALSE}, has no such limit.
@@ -58,6 +66,31 @@
 #'
 #' # 200 plausible values of the chance that data leaks within one year
 #' quantify_sim(f, rates, time = 8760, n = 200, seed = 1)
+#'
+#' # One simulated system per sim: has the top event happened by each year?
+#' sims <- quantify_sim(f, rates, time = 8760 * 0:10, n = 2000, seed = 1,
+#'                      binomial = TRUE)
+#'
+#' # 1. The share of systems failed by each year, with its standard error,
+#' #    next to the exact probability (no uncertainty, cv = 0)
+#' exact <- quantify_ci(f, rates, time = 8760 * 0:10, n = 1, cv = 0) %>%
+#'   select(time, p_top)
+#' sims %>%
+#'   group_by(time) %>%
+#'   summarise(n = n(), p = mean(top), se = sqrt(p * (1 - p) / n)) %>%
+#'   left_join(exact, by = "time")
+#'
+#' # 2. The first time the top event has happened in each system
+#' sims %>%
+#'   filter(top) %>%
+#'   group_by(sim) %>%
+#'   summarise(first = min(time))
+#'
+#' # 3. Failures per group of 100 systems, at five years
+#' sims %>%
+#'   filter(time == 8760 * 5) %>%
+#'   group_by(group = (sim - 1) %/% 100 + 1) %>%
+#'   summarise(failures = sum(top))
 quantify_sim = function(f, data, time, n = 1000, cv = 0.2, seed = NULL,
                         binomial = FALSE, keep_events = FALSE) {
   if (missing(time)) time = NULL

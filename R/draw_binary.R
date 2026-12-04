@@ -13,5 +13,8 @@
 # top event has happened), and `events`, a B x k integer matrix of 0 and 1 with
 # the column names of P, or NULL when `keep_events` is FALSE.
 draw_binary = function(f, P, u, keep_events = FALSE) {
-  stop("`binomial = TRUE` is not available yet.", call. = FALSE)
+  B = nrow(P)
+  X = matrix(0L, nrow = B, ncol = ncol(P), dimnames = list(NULL, colnames(P)))
+  for (j in seq_len(ncol(P))) X[, j] = as.integer(u[, j] < P[, j])
+  list(top = quantify_binary_fast(f, X), events = if (keep_events) X)
 }
