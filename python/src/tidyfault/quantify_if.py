@@ -9,9 +9,10 @@ import pandas as pd
 
 from ._values import is_one_row_like, one_row_values
 from .formulate import formal_args
+from ._event_spec import event_spec, is_event_table, spec_scenarios
+from ._sim_engine import cell_probs, check_ci_args, run_draws, spec_point
 from .calculate import calculate
 from .quantify_prob import quantify_prob
-from .quantify_ci import quantify_ci
 
 
 def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=0.2, level=0.90,
@@ -84,19 +85,21 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     if not callable(f):
         raise ValueError("`f` must be a function from formulate().")
     fargs = formal_args(f)
-    if not is_one_row_like(data):
+    table = is_event_table(data)
+    if not table and not is_one_row_like(data):
         raise ValueError("`data` must be a one-row data frame or a named numeric vector, "
                          "one value per basic event.")
-    have = list(data.columns) if isinstance(data, pd.DataFrame) else list(data.keys())
-    missing = [a for a in fargs if a not in have]
-    if missing:
-        raise ValueError("`data` must have a column for every basic event of `f`. Missing: "
-                         + ", ".join(missing) + ".")
-    # Extra columns (an id, a label) are ignored. Keep data's column order: it
-    # fixes the order of the random draws when ci=True.
-    keep = [c for c in have if c in fargs]
-    sub = data[keep] if isinstance(data, pd.DataFrame) else {a: data[a] for a in keep}
-    values = one_row_values(sub, "data", "quantify_if")
+    if not table:
+        have = list(data.columns) if isinstance(data, pd.DataFrame) else list(data.keys())
+        missing = [a for a in fargs if a not in have]
+        if missing:
+            raise ValueError("`data` must have a column for every basic event of `f`. Missing: "
+                             + ", ".join(missing) + ".")
+        # Extra columns (an id, a label) are ignored. Keep data's column order: it
+        # fixes the order of the random draws when ci=True.
+        keep = [c for c in have if c in fargs]
+        sub = data[keep] if isinstance(data, pd.DataFrame) else {a: data[a] for a in keep}
+        values = one_row_values(sub, "data", "quantify_if")
 
     if events is None:
         events = list(fargs)
@@ -124,10 +127,10 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
         raise ValueError("`time` must be a single positive number, or NULL when `data` holds "
                          "probabilities.")
 
-    neg = [n for n, v in values.items() if v < 0]
+    neg = [] if table else [n for n, v in values.items() if v < 0]
     if neg:
         raise ValueError("`data` values must be non-negative. Negative: " + ", ".join(neg) + ".")
-    if time is None:
+    if time is None and not table:
         above = [n for n, v in values.items() if v > 1]
         if above:
             raise ValueError("Without `time`, `data` must hold probabilities in [0, 1]. Above 1: "
@@ -136,24 +139,30 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     if not isinstance(ci, (bool, np.bool_)):
         raise ValueError("`ci` must be TRUE or FALSE.")
 
+    # An event table is cut through its multipliers, wide data through its values.
+    if table:
+        spec = event_spec(f, data, time)
+        values = pd.Series(1.0, index=spec["events"])
     # Row 0 is the baseline; row i + 1 cuts events[i] alone.
     cols = list(values.index)
     m = np.tile(values.to_numpy(dtype=float), (len(events) + 1, 1))
     for i, e in enumerate(events):
         j = cols.index(e)
         m[i + 1, j] = m[i + 1, j] * (1 - cut)
-    # The interval is drawn on the values before any conversion, as the cut is.
-    if ci:
-        interval = quantify_ci(f, pd.DataFrame(m, columns=cols), n=n, cv=cv, time=time,
-                               level=level, seed=seed)
-    if time is not None:
-        m = -np.expm1(-m * time)   # R's pexp(time, rate)
+    spec = spec_scenarios(spec, mult=m) if table else event_spec(f, pd.DataFrame(m, columns=cols), time)
 
+    if ci:
+        check_ci_args(n, cv, level, seed)
+        interval = run_draws(f, spec, n=n, cv=cv, seed=seed, summarise=True, level=level)
     # Events whose what-ifs tie exactly are ordered by last-digit rounding, which
-    # differs between summation orders. Small trees keep the truth-table sum, so
-    # tied events rank as they always have; larger trees use the formula.
-    tt = calculate(f) if len(formal_args(f)) <= 16 else None
-    p = np.atleast_1d(quantify_prob(f, pd.DataFrame(m, columns=cols), truth_table=tt)).astype(float)
+    # differs between summation orders, and R's stored order comes from the truth
+    # table sum. Small trees keep that sum; larger trees use the formula.
+    if len(fargs) <= 16:
+        P = cell_probs(spec, np.arange(len(spec["row"])), np.ones((1, len(spec["events"]))))
+        p = np.atleast_1d(quantify_prob(f, pd.DataFrame(P, columns=spec["events"]),
+                                        truth_table=calculate(f))).astype(float)
+    else:
+        p = spec_point(f, spec)
     baseline = p[0]
     out = pd.DataFrame({
         "event": events,

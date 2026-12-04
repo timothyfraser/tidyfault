@@ -8,7 +8,8 @@ import pandas as pd
 
 from ._values import is_one_row_like, one_row_values
 from .formulate import formal_args
-from .quantify_ci import _evaluate, _valid_times, quantify_ci
+from ._event_spec import event_spec, is_event_table, spec_scenarios, valid_times as _valid_times
+from ._sim_engine import check_ci_args, run_draws, spec_point
 
 
 def scenario_table(values, items, baseline="Neither"):
@@ -136,22 +137,24 @@ def quantify_when(f, data, /, scenarios=None, time=DEFAULT_TIME, baseline="Neith
     if not callable(f):
         raise ValueError("`f` must be a function from formulate().")
     fargs = formal_args(f)
-    if not is_one_row_like(data):
-        raise ValueError("`data` must be a one-row data frame or a named numeric vector, "
-                         "one rate per basic event.")
-    have = list(data.columns) if isinstance(data, pd.DataFrame) else list(data.keys())
-    missing = [a for a in fargs if a not in have]
-    if missing:
-        raise ValueError("`data` must have a column for every basic event of `f`. Missing: "
-                         + ", ".join(missing) + ".")
-    # Keep data's column order (it fixes the order of the random draws); extra
-    # columns (an id, a label) are ignored.
-    keep = [c for c in have if c in fargs]
-    sub = data[keep] if isinstance(data, pd.DataFrame) else {a: data[a] for a in keep}
-    values = one_row_values(sub, "data", "quantify_when")
-    neg = [k for k, v in values.items() if v < 0]
-    if neg:
-        raise ValueError("`data` values must be non-negative. Negative: " + ", ".join(neg) + ".")
+    table = is_event_table(data)
+    if not table:
+        if not is_one_row_like(data):
+            raise ValueError("`data` must be a one-row data frame or a named numeric vector, "
+                             "one rate per basic event.")
+        have = list(data.columns) if isinstance(data, pd.DataFrame) else list(data.keys())
+        missing = [a for a in fargs if a not in have]
+        if missing:
+            raise ValueError("`data` must have a column for every basic event of `f`. Missing: "
+                             + ", ".join(missing) + ".")
+        # Keep data's column order (it fixes the order of the random draws); extra
+        # columns (an id, a label) are ignored.
+        keep = [c for c in have if c in fargs]
+        sub = data[keep] if isinstance(data, pd.DataFrame) else {a: data[a] for a in keep}
+        values = one_row_values(sub, "data", "quantify_when")
+        neg = [k for k, v in values.items() if v < 0]
+        if neg:
+            raise ValueError("`data` values must be non-negative. Negative: " + ", ".join(neg) + ".")
 
     if time is None or not _valid_times(time):
         raise ValueError("`time` must be one or more finite, non-negative numbers (hours, by default).")
@@ -165,17 +168,22 @@ def quantify_when(f, data, /, scenarios=None, time=DEFAULT_TIME, baseline="Neith
             raise ValueError("Every scenario in `...` needs a name, e.g. \"Fix A\" = c(MN = 0.1).")
         items += list(scenarios.items())
     items += list(kwargs.items())
-    table = scenario_table(values, items, baseline=baseline)
-
-    grid = table.iloc[np.repeat(np.arange(len(table)), len(time))].reset_index(drop=True)
-    grid["time"] = np.tile(time, len(table))
+    if table:
+        # One row of multipliers per scenario; the engine applies them to each event.
+        spec = event_spec(f, data, time)
+        ones = pd.Series(1.0, index=spec["events"])
+        sc = scenario_table(ones, items, baseline=baseline)
+        spec = spec_scenarios(spec, mult=sc[spec["events"]].to_numpy(dtype=float),
+                              scenario=sc["scenario"])
+    else:
+        sc = scenario_table(values, items, baseline=baseline)
+        spec = event_spec(f, sc, time)
 
     if ci:
-        out = quantify_ci(f, grid, n=n, cv=cv, level=level, seed=seed)
+        check_ci_args(n, cv, level, seed)
+        out = run_draws(f, spec, n=n, cv=cv, seed=seed, summarise=True, level=level)
     else:
-        events = list(values.index)
-        probs = -np.expm1(-grid[events].to_numpy(dtype=float) * grid[["time"]].to_numpy())
-        out = pd.DataFrame({"scenario": grid["scenario"], "time": grid["time"],
-                            "p_top": _evaluate(f, probs, events)})
+        out = spec["keys"].copy()
+        out["p_top"] = spec_point(f, spec)
     out["reliability"] = 1 - out["p_top"]
     return out

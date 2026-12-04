@@ -15,6 +15,8 @@ from .populate import populate
 from .quantify import quantify, quantify_binary, quantify_binary_fast, quantify_prob_fast
 from .quantify_ci import quantify_ci
 from .quantify_if import quantify_if
+from .quantify_importance import quantify_importance
+from .quantify_sim import quantify_sim
 from .quantify_prob import quantify_prob
 from .quantify_when import quantify_when
 from .simulate import simulate
@@ -28,7 +30,8 @@ __all__ = [
     "calculate", "concentrate", "curate", "equate", "formulate", "gate", "gate_and",
     "gate_or", "gate_top", "get_gate", "mocus", "mocus_cpp", "mocus_r", "mocus_rcpp",
     "populate", "quantify", "quantify_binary", "quantify_binary_fast", "quantify_prob",
-    "quantify_prob_fast", "simulate", "tabulate", "quantify_ci", "quantify_if", "quantify_when",
+    "quantify_prob_fast", "simulate", "tabulate", "quantify_ci", "quantify_if", "quantify_when", "quantify_sim",
+    "quantify_importance",
     # Python-side helpers
     "Formula", "formal_args", "as_nodes", "as_edges", "validate_tree",
     "load_data", "NODE_TYPES", "GATE_TYPES",
