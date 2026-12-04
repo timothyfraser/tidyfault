@@ -40,6 +40,8 @@
 
 * `gate_house()`, `gate_not()`, `gate_vote()` and `gate_xor()` are new shape functions for `plot()`.
 
+* `quantify_if()` keeps the order of `events` when two what-ifs give exactly the same result, as its help page says.
+
 * `tabulate()` takes the same methods as `concentrate()`.
 
 * The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`.

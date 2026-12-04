@@ -1,6 +1,6 @@
 Package: tidyfault
 Title: Tidy Fault Tree Analysis
-Version: 0.1.0.9001
+Version: 0.2.0
 Authors@R: c(
     person("Timothy", "Fraser", , "tmf77@cornell.edu", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-4509-0244")),
