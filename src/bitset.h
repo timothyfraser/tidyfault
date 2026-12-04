@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+#if defined(__GNUC__) || defined(__clang__)
+inline int popcount64(uint64_t x) { return __builtin_popcountll(x); }
+inline int ctz64(uint64_t x) { return __builtin_ctzll(x); }
+#else
 inline int popcount64(uint64_t x) {
   int c = 0;
   while (x) {
@@ -21,6 +25,8 @@ inline int popcount64(uint64_t x) {
   }
   return c;
 }
+inline int ctz64(uint64_t x) { return popcount64((x & (~x + 1)) - 1); }
+#endif
 
 struct BitSets {
   int W;
@@ -43,99 +49,184 @@ struct BitSets {
   }
 };
 
-// Indices of the minimal sets, fewest events first (ties by bit pattern).
-// Kept sets are bucketed under one member event, so a candidate is tested
-// only against kept sets filed under one of its own events. If `sizes` is
-// not null it receives every input set's size.
-inline std::vector<int> minimal_sets(const BitSets& bs,
-                                     std::vector<int>* sizes = nullptr) {
-  const int n_events = bs.W * 64;
-  const int n_prod = (int)bs.n();
-  const int W = bs.W;
+// Smallest power of two that is at least x (and at least 16).
+inline size_t pow2_at_least(size_t x) {
+  size_t h = 16;
+  while (h < x) h <<= 1;
+  return h;
+}
 
-  std::vector<int> size(n_prod);
-  for (int i = 0; i < n_prod; i++) {
-    size[i] = bs.count(i);
-    if ((i & 0xFFFF) == 0) Rcpp::checkUserInterrupt();
+// Answers "does any stored set lie inside this one?". Events are renumbered
+// rarest first (by how many of the sets to be tested hold them) and each
+// stored set is filed under its two rarest events, so a test reads only the
+// sets filed under a pair it holds. Two pairs may share a slot: that costs
+// time, never correctness.
+class SubsetIndex {
+  std::vector<int> pos;  // event -> rarest-first position, -1 if unused
+  int W;                 // words per renumbered set
+  size_t U, mask;
+  bool has_empty;
+  std::vector<uint64_t> rows, single, first, buf;
+  std::vector<int> head, next, members;
+
+  size_t slot(size_t a, size_t b) const {
+    const size_t k = a * U + b;
+    return (k ^ (k >> 17)) & mask;
   }
 
-  std::vector<int> ord(n_prod);
-  for (int i = 0; i < n_prod; i++) ord[i] = i;
-  std::sort(ord.begin(), ord.end(), [&](int a, int b) {
-    if (size[a] != size[b]) return size[a] < size[b];
-    const uint64_t* x = bs.row(a);
-    const uint64_t* y = bs.row(b);
+ public:
+  // freq[e]: how many of the sets to be tested hold event e.
+  SubsetIndex(const std::vector<size_t>& freq, size_t n_sets)
+      : pos(freq.size(), -1), has_empty(false) {
+    std::vector<int> used;
+    for (size_t e = 0; e < freq.size(); e++) {
+      if (freq[e] > 0) used.push_back((int)e);
+    }
+    std::sort(used.begin(), used.end(), [&](int a, int b) {
+      return freq[a] != freq[b] ? freq[a] < freq[b] : a < b;
+    });
+    U = used.size();
+    for (size_t r = 0; r < U; r++) pos[used[r]] = (int)r;
+    W = U > 0 ? (int)((U + 63) / 64) : 1;
+    const size_t h = pow2_at_least(std::min(U * U, 2 * n_sets));
+    mask = h - 1;
+    head.assign(h, -1);
+    single.assign(W, 0);
+    first.assign(W, 0);
+    buf.assign(W, 0);
+  }
+
+  // Store a set. One with an event no tested set holds is never inside one.
+  void add(const uint64_t* row, int W_row) {
+    std::fill(buf.begin(), buf.end(), 0);
+    for (int w = 0; w < W_row; w++) {
+      for (uint64_t x = row[w]; x; x &= x - 1) {
+        const int r = pos[w * 64 + ctz64(x)];
+        if (r < 0) return;
+        buf[r >> 6] |= (uint64_t)1 << (r & 63);
+      }
+    }
+    int a = -1, b = -1;
+    for (int w = 0; w < W && b < 0; w++) {
+      for (uint64_t x = buf[w]; x && b < 0; x &= x - 1) {
+        (a < 0 ? a : b) = w * 64 + ctz64(x);
+      }
+    }
+    if (a < 0) {
+      has_empty = true;
+    } else if (b < 0) {
+      single[a >> 6] |= (uint64_t)1 << (a & 63);
+    } else {
+      first[a >> 6] |= (uint64_t)1 << (a & 63);
+      const size_t s = slot(a, b);
+      next.push_back(head[s]);
+      head[s] = (int)next.size() - 1;
+      rows.insert(rows.end(), buf.begin(), buf.end());
+    }
+  }
+
+  bool has_subset_of(const uint64_t* row, int W_row) {
+    if (has_empty) return true;
+    std::fill(buf.begin(), buf.end(), 0);
+    for (int w = 0; w < W_row; w++) {
+      for (uint64_t x = row[w]; x; x &= x - 1) {
+        const int r = pos[w * 64 + ctz64(x)];
+        if (r >= 0) buf[r >> 6] |= (uint64_t)1 << (r & 63);
+      }
+    }
     for (int w = 0; w < W; w++) {
-      if (x[w] != y[w]) return x[w] < y[w];
+      if (buf[w] & single[w]) return true;
     }
-    return a < b;
-  });
-  Rcpp::checkUserInterrupt();
-
-  std::vector<std::vector<int>> bucket(n_events);
-  std::vector<int> kept;
-  std::vector<int> members;
-  members.reserve(64);
-
-  for (int r = 0; r < n_prod; r++) {
-    if ((r & 0x3FF) == 0) Rcpp::checkUserInterrupt();
-    const int i = ord[r];
-    const uint64_t* c = bs.row(i);
-
-    if (r > 0) {
-      const int j = ord[r - 1];
-      if (size[j] == size[i] && std::equal(c, c + W, bs.row(j))) continue;
-    }
+    if (next.empty()) return false;
 
     members.clear();
     for (int w = 0; w < W; w++) {
-      uint64_t x = c[w];
-      while (x) {
-        int t = 0;
-        uint64_t y = x;
-        while (!(y & 1)) {
-          y >>= 1;
-          t++;
-        }
-        members.push_back(w * 64 + t);
-        x &= x - 1;
+      for (uint64_t x = buf[w]; x; x &= x - 1) {
+        members.push_back(w * 64 + ctz64(x));
       }
     }
-
-    // An empty product is a subset of every other product.
-    if (members.empty()) {
-      if (kept.empty()) kept.push_back(i);
-      continue;
+    const size_t m = members.size();
+    for (size_t i = 0; i + 1 < m; i++) {
+      const int a = members[i];
+      if (!((first[a >> 6] >> (a & 63)) & 1)) continue;
+      for (size_t j = i + 1; j < m; j++) {
+        for (int k = head[slot(a, members[j])]; k >= 0; k = next[k]) {
+          const uint64_t* kb = &rows[(size_t)k * W];
+          int w = 0;
+          while (w < W && !(kb[w] & ~buf[w])) w++;
+          if (w == W) return true;
+        }
+      }
     }
-    if (!kept.empty() && size[kept[0]] == 0) continue;
+    return false;
+  }
+};
 
-    bool absorbed = false;
-    for (int e : members) {
-      for (int k : bucket[e]) {
-        if (size[k] >= size[i]) continue;
-        const uint64_t* kb = bs.row(k);
-        bool subset = true;
+// How many sets hold each event.
+inline std::vector<size_t> event_counts(const BitSets& bs) {
+  std::vector<size_t> freq((size_t)bs.W * 64, 0);
+  const size_t n = bs.n();
+  for (size_t i = 0; i < n; i++) {
+    const uint64_t* b = bs.row(i);
+    for (int w = 0; w < bs.W; w++) {
+      for (uint64_t x = b[w]; x; x &= x - 1) freq[w * 64 + ctz64(x)]++;
+    }
+  }
+  return freq;
+}
+
+// Indices of the minimal sets, fewest events first (ties in input order). If
+// `sizes` is not null it receives every input set's size. Sets of one size
+// cannot absorb each other, so each size is checked for duplicates and then
+// tested against the kept sets of smaller sizes only.
+inline std::vector<int> minimal_sets(const BitSets& bs,
+                                     std::vector<int>* sizes = nullptr) {
+  const int W = bs.W;
+  const size_t n = bs.n();
+  std::vector<int> size(n), ord(n), kept;
+  std::vector<size_t> start((size_t)W * 64 + 2, 0);  // where each size begins
+  for (size_t i = 0; i < n; i++) {
+    size[i] = bs.count(i);
+    start[size[i] + 1]++;
+  }
+  for (size_t s = 1; s < start.size(); s++) start[s] += start[s - 1];
+  std::vector<size_t> at(start);
+  for (size_t i = 0; i < n; i++) ord[at[size[i]]++] = (int)i;
+  Rcpp::checkUserInterrupt();
+
+  if (n > 0 && size[ord[0]] == 0) {
+    kept.push_back(ord[0]);  // the empty set lies inside every other
+  } else if (n > 0) {
+    SubsetIndex index(event_counts(bs), n);
+    std::vector<int> seen;
+    for (size_t s = 1; s + 1 < start.size() && start[s] < n; s++) {
+      const size_t from = start[s], to = start[s + 1];
+      if (from == to) continue;
+      const size_t kept_before = kept.size();
+      const size_t h = pow2_at_least(2 * (to - from));
+      seen.assign(h, -1);
+      for (size_t r = from; r < to; r++) {
+        if ((r & 0xFFF) == 0) Rcpp::checkUserInterrupt();
+        const int i = ord[r];
+        const uint64_t* c = bs.row(i);
+        uint64_t key = 0;
         for (int w = 0; w < W; w++) {
-          if (kb[w] & ~c[w]) {
-            subset = false;
-            break;
-          }
+          key = (key ^ c[w]) * 0x9E3779B97F4A7C15ULL;
+          key ^= key >> 32;
         }
-        if (subset) {
-          absorbed = true;
-          break;
+        size_t q = (size_t)key & (h - 1);
+        while (seen[q] >= 0 && !std::equal(c, c + W, bs.row(seen[q]))) {
+          q = (q + 1) & (h - 1);
         }
+        if (seen[q] >= 0) continue;
+        seen[q] = i;
+        if (!index.has_subset_of(c, W)) kept.push_back(i);
       }
-      if (absorbed) break;
+      if (to == n) break;
+      for (size_t k = kept_before; k < kept.size(); k++) {
+        index.add(bs.row(kept[k]), W);
+      }
     }
-    if (absorbed) continue;
-
-    kept.push_back(i);
-    int best = members[0];
-    for (int e : members) {
-      if (bucket[e].size() < bucket[best].size()) best = e;
-    }
-    bucket[best].push_back(i);
   }
 
   if (sizes) *sizes = std::move(size);
@@ -156,8 +247,10 @@ inline Rcpp::CharacterVector kept_to_strings(const BitSets& bs,
   for (size_t q = 0; q < m; q++) {
     const uint64_t* b = bs.row(kept[q]);
     const size_t s0 = ranks.size();
-    for (int e = 0; e < n_events; e++) {
-      if (b[e >> 6] & ((uint64_t)1 << (e & 63))) ranks.push_back(rank[e]);
+    for (int w = 0; w < bs.W; w++) {
+      for (uint64_t x = b[w]; x; x &= x - 1) {
+        ranks.push_back(rank[w * 64 + ctz64(x)]);
+      }
     }
     std::sort(ranks.begin() + s0, ranks.end());
     start[q + 1] = ranks.size();

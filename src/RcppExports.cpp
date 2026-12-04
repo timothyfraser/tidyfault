@@ -38,6 +38,26 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cutsets_bottomup_cpp
+CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, LogicalVector child_is_gate, IntegerVector order, CharacterVector names, CharacterVector gate_names, int max_order, double max_sets);
+RcppExport SEXP _tidyfault_cutsets_bottomup_cpp(SEXP gate_typeSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_is_gateSEXP, SEXP orderSEXP, SEXP namesSEXP, SEXP gate_namesSEXP, SEXP max_orderSEXP, SEXP max_setsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type gate_type(gate_typeSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_flat(child_flatSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_start(child_startSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_end(child_endSEXP);
+    Rcpp::traits::input_parameter< LogicalVector >::type child_is_gate(child_is_gateSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type names(namesSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type gate_names(gate_namesSEXP);
+    Rcpp::traits::input_parameter< int >::type max_order(max_orderSEXP);
+    Rcpp::traits::input_parameter< double >::type max_sets(max_setsSEXP);
+    rcpp_result_gen = Rcpp::wrap(cutsets_bottomup_cpp(gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mocus_cpp_impl
 List mocus_cpp_impl(IntegerVector gate_ids, IntegerVector gate_types, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, int top_id);
 RcppExport SEXP _tidyfault_mocus_cpp_impl(SEXP gate_idsSEXP, SEXP gate_typesSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP top_idSEXP) {
@@ -71,6 +91,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_tidyfault_absorb_cpp_impl", (DL_FUNC) &_tidyfault_absorb_cpp_impl, 3},
     {"_tidyfault_absorb_strings_cpp", (DL_FUNC) &_tidyfault_absorb_strings_cpp, 5},
+    {"_tidyfault_cutsets_bottomup_cpp", (DL_FUNC) &_tidyfault_cutsets_bottomup_cpp, 10},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},
     {"_tidyfault_quantify_prob_cpp_impl", (DL_FUNC) &_tidyfault_quantify_prob_cpp_impl, 3},
     {NULL, NULL, 0}

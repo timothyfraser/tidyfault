@@ -4,40 +4,38 @@
 \alias{concentrate}
 \title{Find the minimal cut sets}
 \usage{
-concentrate(data, method = c("mocus_rcpp", "mocus_r", "mocus_original"))
+concentrate(
+  data,
+  method = c("bottomup", "mocus_rcpp", "mocus_r", "mocus_original"),
+  max_order = NULL
+)
 }
 \arguments{
-\item{data}{(Required) data.frame containing output from \code{curate()}. Expects the gates data.frame with columns \code{gate}, \code{type}, \code{set}, and \code{items}.}
+\item{data}{(Required) data.frame containing output from \code{curate()}. Expects the gates data.frame with columns \code{gate}, \code{type}, \code{class}, and \code{items}.}
 
-\item{method}{(Optional) Character string specifying the minimization algorithm. Default is \code{"mocus_rcpp"}. Supported values are \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}.}
+\item{method}{(Optional) Character string specifying the algorithm. Default is \code{"bottomup"}. Supported values are \code{"bottomup"}, \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}. All four return the same cut sets in the same order.}
+
+\item{max_order}{(Optional) Whole number. Keep only the cut sets with at most this many events. Default is \code{NULL}, which keeps them all.}
 }
 \value{
-A character vector where each element is a minimum cutset represented as a boolean expression (e.g., \code{"A * B"} for events A AND B). Each cutset represents a minimal set of events whose simultaneous occurrence causes system failure.
+A character vector where each element is a minimal cut set, its events joined by \code{*} (e.g., \code{"A*B"} for events A AND B). Each is a minimal set of events whose simultaneous occurrence causes system failure. If \code{max_order} leaves none, the result is \code{character(0)}.
 }
 \description{
-This function \emph{concentrates} the boolean equation of a fault tree to find the minimum cutsets in the fault tree. It takes a data.frame outputted by the \code{curate()} function and applies one of the available MOCUS implementations to perform boolean minimization.
+This function \emph{concentrates} a fault tree into its minimal cut sets. A \emph{cut set} is a set of basic events that, if they all occur, cause the top event (system failure). It is \emph{minimal} when no event can be removed from it and the rest still cause the top event. It takes the data.frame outputted by the \code{curate()} function.
 }
 \details{
-This function performs boolean minimization to identify the minimum cutsets (minimal failure paths) in a fault tree using the MOCUS algorithm:
+The methods differ in speed, not in their result:
 \itemize{
-\item \strong{Rcpp MOCUS} (\code{method = "mocus_rcpp"}):
-\itemize{
-\item Uses the Rcpp-backed MOCUS implementation (\code{mocus_rcpp()})
-\item Recommended default for speed on larger trees
+\item \strong{Bottom-up} (\code{method = "bottomup"}, the default): starts at the gates that hold only basic events and works up. Each gate's minimal cut sets are found once, from its children's, and reused wherever that gate appears. Use it for trees with shared gates and repeated events, which the top-down search may never finish.
+\item \strong{MOCUS in C++} (\code{method = "mocus_rcpp"}): MOCUS, the Method of Obtaining Cut Sets, works from the top event down. It replaces each gate by its children until only basic events are left. This is the compiled version, \code{mocus_rcpp()}.
+\item \strong{MOCUS in R} (\code{method = "mocus_r"}): the same search in R, \code{mocus_r()}, for when compiled code is unavailable.
+\item \strong{Original MOCUS} (\code{method = "mocus_original"}): the first version of the package's search, kept for comparison.
 }
-\item \strong{Pure-R fast MOCUS} (\code{method = "mocus_r"}):
-\itemize{
-\item Uses the optimized pure-R implementation (\code{mocus_r()})
-\item Useful when compiled code is unavailable
-}
-\item \strong{Original MOCUS} (\code{method = "mocus_original"}):
-\itemize{
-\item Uses the original MOCUS implementation (\code{mocus()} with \code{method = "mocus_original"}) to generate all cutsets
-\item Returns the cutsets as character strings
-}
-}
-Every method then minimizes the MOCUS products by absorption: duplicate cutsets and any cutset containing another cutset are dropped. Cutsets are ordered fewest events first, then by the sorted position of their events.
-Minimum cutsets represent the smallest combinations of basic events that can cause the top event (system failure) to occur.
+Every method drops duplicate cut sets and any cut set that contains another (absorption). Cut sets are ordered fewest events first, then by the sorted position of their events.
+
+\strong{Large trees.} A big tree can have millions of minimal cut sets, and nearly all of them need many failures at once, so they add little to the risk. \code{max_order = 4} lists only those with at most four events. The bottom-up method drops larger sets at every gate, so this is also much faster, and the sets it returns are exactly the ones of that size in the full result. The MOCUS methods find every cut set first and then filter.
+
+The bottom-up method stops with an error when one gate would produce more than \code{getOption("tidyfault.max_sets", 2e7)} candidate cut sets. Set \code{max_order}, or raise that option if the computer has the memory.
 }
 \examples{
 # Load dependencies
@@ -48,16 +46,23 @@ library(tidyfault)
 data("fakenodes")
 data("fakeedges")
 
-# Extract minimum cutset from fault tree data
-formula <- curate(nodes = fakenodes, edges = fakeedges) \%>\%
+# Find the minimal cut sets of a fault tree
+gates <- curate(nodes = fakenodes, edges = fakeedges)
+concentrate(gates)
+
+# Only the cut sets with at most two events
+concentrate(gates, max_order = 2)
+
+# Summarize them
+formula <- gates \%>\%
    equate() \%>\%
    formulate()
-curate(nodes = fakenodes, edges = fakeedges) \%>\%
-   concentrate(method = "mocus_rcpp") \%>\%
-   tabulate(formula = formula, method = "mocus_rcpp")
+gates \%>\%
+   concentrate() \%>\%
+   tabulate(formula = formula)
 }
 \seealso{
-\code{\link{curate}} for preparing gate data for MOCUS method, \code{\link{mocus_rcpp}}, \code{\link{mocus_r}}, and \code{\link{mocus}} for MOCUS implementations, \code{\link{tabulate}} for analyzing and summarizing minimum cutsets
+\code{\link{curate}} for preparing gate data, \code{\link{mocus_rcpp}}, \code{\link{mocus_r}}, and \code{\link{mocus}} for MOCUS implementations, \code{\link{tabulate}} for analyzing and summarizing minimal cut sets
 }
 \keyword{cutset}
 \keyword{fault}

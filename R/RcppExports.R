@@ -9,6 +9,10 @@ absorb_strings_cpp <- function(flat, lens, n_events, rank, names) {
     .Call(`_tidyfault_absorb_strings_cpp`, flat, lens, n_events, rank, names)
 }
 
+cutsets_bottomup_cpp <- function(gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets) {
+    .Call(`_tidyfault_cutsets_bottomup_cpp`, gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets)
+}
+
 mocus_cpp_impl <- function(gate_ids, gate_types, child_flat, child_start, child_end, top_id) {
     .Call(`_tidyfault_mocus_cpp_impl`, gate_ids, gate_types, child_flat, child_start, child_end, top_id)
 }
