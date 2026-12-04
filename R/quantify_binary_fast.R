@@ -39,7 +39,8 @@ quantify_binary_fast = function(f, newdata) {
     X = matrix(as.integer(as.logical(X)), nrow = nrow(X), ncol = ncol(X))
     args = as.list(as.data.frame(X, stringsAsFactors = FALSE))
     names(args) = fargs
-    as.logical(do.call(f, args) >= 1)
+    # One outcome per row, also when the tree has only house events
+    rep_len(as.logical(do.call(f, args) >= 1), nrow(X))
   } else {
     nms = names(newdata)
     if (is.null(nms) || all(nms == "", na.rm = TRUE) || !all(fargs %in% nms)) {

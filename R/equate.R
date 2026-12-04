@@ -8,6 +8,8 @@
 #'   \itemize{
 #'     \item Uses `*` (multiplication) to represent AND operations
 #'     \item Uses `+` (addition) to represent OR operations
+#'     \item Uses `not(A)`, `xor(A, B)` and `vote(2, A, B, C)` for NOT, XOR and voting gates, and `1` or `0` for house events
+#'     \item Writes event names that are not valid R names in backticks
 #'     \item Contains only basic event names (no gate references)
 #'     \item Is wrapped in parentheses to preserve order of operations
 #'     \item Represents the top event's boolean logic in terms of all basic events
@@ -53,6 +55,7 @@ equate = function(data){
 
   gates = as.character(data$gate)
   items = gate_items(data)
+  written = operand_text(items, data[["set"]])
   # Position of each operand in `gates`; NA means a basic event
   pos = lapply(items, function(x) match(x, gates))
 
@@ -81,7 +84,7 @@ equate = function(data){
   # reference, so pasting is the only cost.
   text = character(length(gates))
   for (i in order) {
-    operands = ifelse(is.na(pos[[i]]), items[[i]], text[pos[[i]]])
+    operands = ifelse(is.na(pos[[i]]), written[[i]], text[pos[[i]]])
     text[i] = equate_gate_text(data$type[i], operands, data[["k"]][i])
   }
 
@@ -89,18 +92,38 @@ equate = function(data){
   text[1]
 }
 
-# Hook: the text of one gate from its operands' finished text.
-# `k` is a voting gate's threshold. Add new gate types here.
+# The text of one gate from the finished text of its operands.
+# `k` is the threshold of a voting gate.
 equate_gate_text = function(type, operands, k = NULL) {
-  sep = switch(as.character(type), and = " * ", or = " + ", "")
-  paste0(" (", paste(operands, collapse = sep), ") ")
+  type = as.character(type)
+  name = if (type %in% c("not", "xor", "vote")) type else ""
+  if (type == "vote") operands = c(k, operands)
+  sep = switch(type, and = " * ", or = " + ", xor = , vote = ", ", "")
+  paste0(" ", name, "(", paste(operands, collapse = sep), ") ")
+}
+
+# Event names as the equation writes them: in backticks unless they are R names.
+quote_event = function(x) {
+  x = as.character(x)
+  quoted = paste0("`", gsub("\\", "\\\\", x, fixed = TRUE), "`")
+  ifelse(x == make.names(x), x, quoted)
+}
+
+# The operands of each gate as text. An operand `0` or `1` is a house event,
+# written as it is, unless `set` quotes it: then it is the name of an event.
+operand_text = function(items, set) {
+  x = unlist(items)
+  text = quote_event(x)
+  house = x %in% c("0", "1") & !any(grepl("`[01]`", set))
+  text[house] = x[house]
+  unname(split(text, factor(rep(seq_along(items), lengths(items)), seq_along(items))))
 }
 
 # The operands of each gate, as a list of character vectors. Uses the `items`
 # column from curate(); otherwise splits the `set` strings.
 gate_items = function(data) {
   if ("items" %in% names(data)) return(lapply(data$items, as.character))
-  lapply(strsplit(gsub("^\\s*\\(|\\)\\s*$", "", data$set), "[*+|]"), trimws)
+  lapply(strsplit(gsub("^\\s*\\(|\\)\\s*$|`", "", data$set), "[*+|]"), trimws)
 }
 
 # Gate positions with every gate after the gates it uses.

@@ -7,7 +7,7 @@
 formulate(formula)
 }
 \arguments{
-\item{formula}{(Required) A character string containing the boolean logic equation of a fault tree. Should use \code{*} for AND operations, \code{+} for OR operations, and parentheses for grouping. The equation should contain only basic event names (no gate references). Typically output from \code{equate()}.}
+\item{formula}{(Required) A character string containing the boolean logic equation of a fault tree. Should use \code{*} for AND operations, \code{+} for OR operations, \code{not(A)}, \code{xor(A, B)} and \code{vote(2, A, B, C)} for the other gates, and parentheses for grouping. The equation should contain only basic event names (no gate references); a name that is not a valid R name, such as \code{A-1}, is written in backticks. Typically output from \code{equate()}.}
 }
 \value{
 A function object that:
@@ -20,17 +20,17 @@ A function object that:
 The function can be called directly with event values or passed to \code{calculate()} to generate a complete truth table.
 }
 \description{
-This function \emph{formulates} a character string (the boolean equation of a fault tree) into an R \code{function} that evaluates system failure. Handles AND and OR operations.
+This function \emph{formulates} a character string (the boolean equation of a fault tree) into an R \code{function} that evaluates system failure. Handles AND, OR, NOT, XOR and voting gates, and trees of any depth.
 }
 \details{
 This function converts a boolean equation string into an executable R function through the following process:
 \itemize{
-\item Extracts all unique event names from the formula by splitting on operators (\code{+}, \code{*}, \code{(}, \verb{)})
-\item Creates formal arguments for the function, one for each unique event name
-\item Sets the function body to parse and evaluate the formula string
+\item Parses the equation, from the inside out when its brackets are nested too deeply for the parser of R
+\item Creates formal arguments for the function, one for each unique event name, sorted
+\item Uses the parsed equation as the body of the function
 \item Returns a function that can be called with named arguments for each event
 }
-The function uses R's arithmetic operators where multiplication (\code{*}) represents AND logic and addition (\code{+}) represents OR logic. When called with binary inputs (0/1), the function returns 0 for no failure and a positive value for failure. The function preserves the order of operations through parentheses in the original formula.
+The function uses R's arithmetic operators where multiplication (\code{*}) represents AND logic and addition (\code{+}) represents OR logic. When called with binary inputs (0/1), the function returns 0 for no failure and a positive value for failure. The function preserves the order of operations through parentheses in the original formula. \code{not()}, \code{xor()} and \code{vote()} return 1 or 0, and count an input of 1 or more as failed; they live inside the package, which is the environment of the returned function.
 }
 \examples{
 

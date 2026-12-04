@@ -81,8 +81,8 @@ quantify_binary = function(f, newdata) {
     args = lapply(fargs, function(a) as.integer(as.logical(newdata[[a]])))
     names(args) = fargs
     res = do.call(f, args)
-    # Return just the outcome vector
-    as.logical(res >= 1)
+    # One outcome per row, also when the tree has only house events
+    rep_len(as.logical(res >= 1), nrow(newdata))
   } else {
     # Single scenario: vector or list (unnamed = positional, or named)
     nms = names(newdata)

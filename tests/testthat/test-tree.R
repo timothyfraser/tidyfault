@@ -73,12 +73,6 @@ test_that("event names that cannot be represented error", {
   expect_no_error(as_tree(tr$nodes, tr$edges))
 })
 
-test_that("curate stops on gate types it cannot build yet", {
-  tr = minimal_or_top_tree()
-  tr$nodes$type = c("top", "xor", "basic", "basic")
-  expect_error(curate(tr$nodes, tr$edges), "\"xor\" is not supported yet")
-})
-
 test_that("a factor `type` stays a factor, and text stays text", {
   expect_identical(levels(curate(fakenodes, fakeedges)$type), c("top", "and", "or", "basic"))
   expect_identical(levels(illustrate(fakenodes, fakeedges, type = "both")$nodes$type),
@@ -88,4 +82,14 @@ test_that("a factor `type` stays a factor, and text stays text", {
   expect_identical(suppressMessages(curate(old, fakeedges)), curate(fakenodes, fakeedges))
   text = dplyr::mutate(fakenodes, type = as.character(type))
   expect_type(curate(text, fakeedges)$type, "character")
+})
+
+test_that("a basic event that carries a gate's name stands for that gate", {
+  nodes = tibble::tibble(
+    id = 1:9, event = c("T", "G", "L", "R", "S", "A", "S", "B", "C"),
+    type = c("top", "and", "or", "or", "and", "basic", "basic", "basic", "basic"))
+  edges = tibble::tibble(from = c(1, 2, 2, 3, 3, 4, 4, 5, 5), to = c(2, 3, 4, 5, 6, 7, 6, 8, 9))
+  gates = curate(nodes, edges)
+  expect_identical(concentrate(gates), c("A", "B*C"))
+  expect_identical(names(formals(formulate(equate(gates)))), c("A", "B", "C"))
 })
