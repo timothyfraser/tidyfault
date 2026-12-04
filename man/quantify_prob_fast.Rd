@@ -37,7 +37,7 @@ computed the same way. No truth table is built, so trees with hundreds of
 basic events take a fraction of a second. If the formula is not one that
 \code{formulate()} writes, or a \code{truth_table} is supplied, the
 failing rows of the truth table are summed in compiled code instead. A tree
-with so many repeated events that more than 200,000 splits are needed falls
+with so many repeated events that more than 2,000,000 splits are needed falls
 back to the truth table when it has 20 basic events or fewer, and stops with
 an error otherwise.
 }

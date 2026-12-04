@@ -74,6 +74,20 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// prob_direct_cpp_impl
+Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events, Rcpp::NumericMatrix P, double max_splits);
+RcppExport SEXP _tidyfault_prob_direct_cpp_impl(SEXP formulaSEXP, SEXP eventsSEXP, SEXP PSEXP, SEXP max_splitsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type formula(formulaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::CharacterVector >::type events(eventsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type P(PSEXP);
+    Rcpp::traits::input_parameter< double >::type max_splits(max_splitsSEXP);
+    rcpp_result_gen = Rcpp::wrap(prob_direct_cpp_impl(formula, events, P, max_splits));
+    return rcpp_result_gen;
+END_RCPP
+}
 // quantify_prob_cpp_impl
 NumericVector quantify_prob_cpp_impl(NumericMatrix probs, IntegerMatrix truth_events, LogicalVector failure_rows);
 RcppExport SEXP _tidyfault_quantify_prob_cpp_impl(SEXP probsSEXP, SEXP truth_eventsSEXP, SEXP failure_rowsSEXP) {
@@ -93,6 +107,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidyfault_absorb_strings_cpp", (DL_FUNC) &_tidyfault_absorb_strings_cpp, 5},
     {"_tidyfault_cutsets_bottomup_cpp", (DL_FUNC) &_tidyfault_cutsets_bottomup_cpp, 10},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},
+    {"_tidyfault_prob_direct_cpp_impl", (DL_FUNC) &_tidyfault_prob_direct_cpp_impl, 4},
     {"_tidyfault_quantify_prob_cpp_impl", (DL_FUNC) &_tidyfault_quantify_prob_cpp_impl, 3},
     {NULL, NULL, 0}
 };

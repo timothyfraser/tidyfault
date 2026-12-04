@@ -154,9 +154,11 @@ test_that("the split cap falls back on small trees and stops on large ones", {
 
   tr <- and_of_ors_tree(3L, 7L)
   f <- curate(tr$nodes, tr$edges) %>% equate() %>% formulate()
-  g <- eval(call("function", formals(f), call("*", body(f), as.name(formalArgs(f)[1L]))))
+  votes <- quote((X * Y) + (Y * Z) + (X * Z))
+  fm <- c(formals(f), alist(X = , Y = , Z = ))
+  g <- eval(call("function", as.pairlist(fm), call("*", body(f), votes)))
   expect_error(
-    quantify(g, rep(0.1, 21L), prob = TRUE),
+    quantify(g, rep(0.1, 24L), prob = TRUE),
     "too many repeated basic events"
   )
 })

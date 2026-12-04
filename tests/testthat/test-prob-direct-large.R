@@ -1,13 +1,10 @@
-test_that("quantify_prob_direct handles a formula whose key exceeds 20,000 bytes", {
+test_that("quantify_prob_direct handles a formula with 2,000 repeated terms", {
   n = 2000L
   ev = c("s", paste0("a", seq_len(n)), paste0("b", seq_len(n)))
   terms = paste0("(s * a", seq_len(n), " * b", seq_len(n), ")")
   f = function() NULL
   body(f) = parse(text = paste(terms, collapse = " + "))[[1]]
   formals(f) = stats::setNames(rep(list(quote(expr = )), length(ev)), ev)
-
-  tree = prob_direct_parse(body(f), ev)
-  expect_gt(nchar(prob_direct_key(tree)), 20000L)
 
   p = c(s = 0.1, a = 0.01, b = 0.02)
   P = matrix(c(p[["s"]], rep(p[["a"]], n), rep(p[["b"]], n)), nrow = 1L)

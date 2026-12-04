@@ -17,6 +17,10 @@ mocus_cpp_impl <- function(gate_ids, gate_types, child_flat, child_start, child_
     .Call(`_tidyfault_mocus_cpp_impl`, gate_ids, gate_types, child_flat, child_start, child_end, top_id)
 }
 
+prob_direct_cpp_impl <- function(formula, events, P, max_splits) {
+    .Call(`_tidyfault_prob_direct_cpp_impl`, formula, events, P, max_splits)
+}
+
 quantify_prob_cpp_impl <- function(probs, truth_events, failure_rows) {
     .Call(`_tidyfault_quantify_prob_cpp_impl`, probs, truth_events, failure_rows)
 }

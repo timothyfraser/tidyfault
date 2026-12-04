@@ -15,7 +15,7 @@
 #'   basic events take a fraction of a second. If the formula is not one that
 #'   \code{formulate()} writes, or a \code{truth_table} is supplied, the
 #'   failing rows of the truth table are summed in compiled code instead. A tree
-#'   with so many repeated events that more than 200,000 splits are needed falls
+#'   with so many repeated events that more than 2,000,000 splits are needed falls
 #'   back to the truth table when it has 20 basic events or fewer, and stops with
 #'   an error otherwise.
 #'
@@ -105,7 +105,7 @@ quantify_prob_fast = function(f, newdata, truth_table = NULL) {
         if (length(fargs) > 20L)
           stop("The tree has too many repeated basic events for the exact ",
                "probability method: more than ",
-               getOption("tidyfault.max_splits", 200000L),
+               getOption("tidyfault.max_splits", 2000000L),
                " splits were needed for its ", length(fargs),
                " basic events, and the truth table would need 2^",
                length(fargs), " rows.", call. = FALSE)
