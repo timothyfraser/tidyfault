@@ -244,20 +244,15 @@ def _bad_trees():
     }
 
 
-def _r_msg(msg):
-    """The R fixtures predate type "basic": they still call a basic event type "not"."""
-    return msg.replace('(type "not")', '(type "basic")')
-
-
 @pytest.mark.parametrize("case", sorted(REF["curate_errors"]))
 def test_curate_refuses_like_r(case):
     nodes, edges = _bad_trees()[case]
     with pytest.raises(ValueError) as err:
         tf.curate(nodes, edges)
-    assert str(err.value) == _r_msg(REF["curate_errors"][case])
+    assert str(err.value) == REF["curate_errors"][case]
     with pytest.raises(ValueError) as err:
         tf.validate_tree(nodes, edges)
-    assert _r_msg(REF["curate_errors"][case]).removeprefix("curate(): ") in str(err.value)
+    assert REF["curate_errors"][case].removeprefix("curate(): ") in str(err.value)
 
 
 @pytest.mark.parametrize("name", list(TREES))

@@ -44,7 +44,13 @@ def _num(v):
 def _check_quantify_if(out, ref):
     assert list(out.columns) == ["event", "p_top", "baseline", "change", "pct_change"]
     ev = ref["event"] if isinstance(ref["event"], list) else [ref["event"]]
-    assert list(out["event"]) == ev
+    # exact ties (events whose fix gives the same top-event probability) may come in either order
+    p = _num(ref["p_top"])
+    start = 0
+    for i in range(1, len(ev) + 1):
+        if i == len(ev) or abs(p[i] - p[start]) > 1e-12 * abs(p[start]):
+            assert sorted(out["event"][start:i]) == sorted(ev[start:i])
+            start = i
     for col in ["p_top", "baseline", "change", "pct_change"]:
         assert out[col].to_numpy() == pytest.approx(_num(ref[col]), abs=1e-9), col
 
