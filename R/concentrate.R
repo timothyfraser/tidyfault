@@ -76,20 +76,14 @@ absorb_cutsets = function(products) {
 
 # Absorption on integer-coded products: `flat` holds every product's indices
 # into `labels`, one after another, and `lens` each product's length. The
-# compiled routine returns the minimal sets; this orders and pastes them.
+# compiled routine returns the ordered, pasted minimal sets; the event order
+# comes from R's sort(), so locale collation is unchanged.
 absorb_ids = function(flat, lens, labels) {
   if (length(lens) == 0L) {
     return(character(0))
   }
-  mins = absorb_cpp_impl(as.integer(flat), as.integer(lens), length(labels))
+  flat = as.integer(flat)
   events = sort(labels[unique(flat)])
-  pos = match(labels, events)
-  idx = lapply(mins, function(x) sort(pos[x]))
-  n = lengths(idx)
-  if (max(n) == 0L) {
-    return(rep("", length(idx)))
-  }
-  cols = lapply(seq_len(max(n)), function(k) vapply(idx, function(x) x[k], numeric(1)))
-  idx = idx[do.call(order, c(list(n), cols))]
-  vapply(idx, function(x) paste(events[x], collapse = "*"), character(1))
+  rank = match(labels, events)
+  absorb_strings_cpp(flat, as.integer(lens), length(labels), rank, as.character(labels))
 }

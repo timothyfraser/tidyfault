@@ -5,6 +5,10 @@ absorb_cpp_impl <- function(flat, lens, n_events) {
     .Call(`_tidyfault_absorb_cpp_impl`, flat, lens, n_events)
 }
 
+absorb_strings_cpp <- function(flat, lens, n_events, rank, names) {
+    .Call(`_tidyfault_absorb_strings_cpp`, flat, lens, n_events, rank, names)
+}
+
 mocus_cpp_impl <- function(gate_ids, gate_types, child_flat, child_start, child_end, top_id) {
     .Call(`_tidyfault_mocus_cpp_impl`, gate_ids, gate_types, child_flat, child_start, child_end, top_id)
 }
