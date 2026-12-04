@@ -81,7 +81,10 @@ def quantify_when(f, data, /, scenarios=None, time=DEFAULT_TIME, baseline="Neith
         From ``formulate()``, with one argument per basic event.
     data : DataFrame, Series or dict
         One row of failure rates (events per hour, by default), one per basic
-        event of ``f``. Extra columns are ignored.
+        event of ``f``, or an event table: one row per basic event with columns
+        ``event``, ``dist``, ``p1`` and ``p2`` (see ``quantify_ci()``). Extra
+        columns are ignored. A multiplier ``a`` multiplies a rate and divides a
+        life, so 0.1 always means the event fails ten times more slowly.
     scenarios : dict
         Named scenarios in order, ``{"Fix A only": {"MN": 0.1}, ...}``: each a
         dict (or Series) of multipliers, ``{event: factor}``. Events a scenario

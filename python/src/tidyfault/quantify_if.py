@@ -30,7 +30,10 @@ def quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=
     data : DataFrame, Series or dict
         One row of values, one per basic event of ``f`` (extra columns are
         ignored). With ``time``, the values are failure rates (events per hour,
-        by default); without it, failure probabilities.
+        by default); without it, failure probabilities. With ``time``, ``data``
+        may instead be an event table: one row per basic event with columns
+        ``event``, ``dist``, ``p1`` and ``p2``. A cut multiplies a rate and
+        divides a life, so the event fails more slowly in both cases.
     cut : float
         The share to cut each value by, in (0, 1]: each event's value is
         multiplied by ``1 - cut``. Default 0.05 (a 5% cut). ``cut=1`` removes
