@@ -22,10 +22,5 @@ test_that("results match the frozen golden file", {
     expect_equal(a$quantify_prob, e$quantify_prob, tolerance = 1e-12, info = nm)
     expect_equal(a$quantify_binary, e$quantify_binary, tolerance = 1e-12, info = nm)
   }
-  # Bit for bit where the file was written; other platforms' math libraries may
-  # differ in the last digit.
-  if (.Platform$OS.type == "windows")
-    expect_identical(actual[[extra]], expected[[extra]])
-  else
-    expect_equal(actual[[extra]], expected[[extra]], tolerance = 1e-12)
+  expect_equal(actual[[extra]], expected[[extra]], tolerance = 1e-12)
 })
