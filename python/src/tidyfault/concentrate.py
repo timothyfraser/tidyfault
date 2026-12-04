@@ -6,6 +6,7 @@ exactly the cut sets left after dropping duplicates and supersets."""
 from __future__ import annotations
 
 from .formulate import r_sort
+from .cutsets_bottomup import cutsets_bottomup
 from .mocus import METHODS, _mocus
 
 
@@ -56,18 +57,28 @@ def _minimal(cutsets):
     return out
 
 
-def concentrate(data, method="mocus_rcpp"):
+def concentrate(data, method="bottomup", max_order=None):
     """Minimal cut sets of the tree in ``data`` (the output of curate()).
 
-    Returns a list of strings, one per minimal cut set, events joined by ``*``
-    in R's sorted order, sets ordered as admisc::simplify() orders them: fewer
-    events first, then by the events' positions in the sorted event list.
+    ``method`` is "bottomup" (default), "mocus_rcpp", "mocus_r" or "mocus_original";
+    all four return the same list. ``max_order`` keeps only cut sets with at most
+    that many events. Returns strings with events joined by ``*``, fewer events
+    first, then by the events' positions in the sorted event list.
     """
     if method not in METHODS:
         raise ValueError("'method' should be one of " + ", ".join(repr(m) for m in METHODS))
+    if max_order is not None and not (
+            isinstance(max_order, (int, float)) and not isinstance(max_order, bool)
+            and max_order >= 1 and max_order == int(max_order)):
+        raise ValueError("`max_order` must be one whole number, 1 or more, or None for no limit.")
+    if method == "bottomup":
+        return cutsets_bottomup(data, max_order)
     cutsets = _mocus(data)
     names = r_sort(list(dict.fromkeys(e for cs in cutsets for e in cs)))
     pos = {n: i for i, n in enumerate(names)}
     keyed = [sorted(s, key=pos.__getitem__) for s in _minimal(cutsets)]
     keyed.sort(key=lambda s: (len(s), [pos[e] for e in s]))
-    return ["*".join(s) for s in keyed]
+    out = ["*".join(s) for s in keyed]
+    if max_order is not None:
+        out = [c for c in out if c.count("*") + 1 <= max_order]
+    return out
