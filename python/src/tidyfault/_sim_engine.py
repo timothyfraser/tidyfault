@@ -117,17 +117,22 @@ def sim_engine(f, spec, K, u=None, keep_events=False, summarise=False, level=0.9
     for first in range(0, cells, per):
         idx = np.arange(first, min(first + per, cells))
         at = slice(first * n, (idx[-1] + 1) * n)
-        P = cell_probs(spec, idx, K)
-        if binomial:
-            X = (np.tile(u, (len(idx), 1)) < P).astype("int64")
-            top[at] = np.concatenate([
+        p = np.zeros(len(idx) * n, dtype=bool if binomial else float)
+        # A cell with more draws than a block is worked through in slices of its draws.
+        for start in range(0, n, CHUNK_ROWS):
+            draws = slice(start, min(start + CHUNK_ROWS, n))
+            rows = slice(None) if draws.stop - start == n else draws  # a slice is of one cell
+            P = cell_probs(spec, idx, K[draws])
+            if not binomial:
+                p[rows] = evaluate(f, P, events)
+                continue
+            X = (np.tile(u[draws], (len(idx), 1)) < P).astype("int64")
+            p[rows] = np.concatenate([
                 np.atleast_1d(quantify(f, newdata=pd.DataFrame(X[i:i + _EVAL_ROWS], columns=events),
                                        prob=False)).astype(bool)
                 for i in range(0, X.shape[0], _EVAL_ROWS)])
             if keep_events:
-                failed[at, :] = X
-            continue
-        p = evaluate(f, P, events)
+                failed[at, :][rows, :] = X
         if not summarise:
             top[at] = p
             continue
@@ -169,5 +174,10 @@ def run_draws(f, spec, n, cv, seed, binomial=False, keep_events=False, summarise
     z = rng.standard_normal(size=(n, k))
     u = rng.random(size=(n, k)) if binomial else None
     # Without uncertainty every draw is the same, so a summary needs only one.
-    K = np.ones((1, k)) if (summarise and cv == 0) else np.maximum(1 + cv * z, 0)
+    if summarise and cv == 0:
+        K = np.ones((1, k))
+    else:  # in place: this and ``u`` are the largest objects of a run
+        z *= cv
+        z += 1
+        K = np.maximum(z, 0, out=z)
     return sim_engine(f, spec, K=K, u=u, keep_events=keep_events, summarise=summarise, level=level)

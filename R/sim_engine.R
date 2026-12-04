@@ -16,8 +16,11 @@ sim_engine = function(f, spec, K, u = NULL, keep_events = FALSE,
   n = nrow(K)
   cells = length(spec$row)
   binomial = !is.null(u)
-  # Blocks hold whole cells, so a cell can be summarized inside its block.
-  per = max(1, min(cells, floor(getOption("tidyfault.chunk_rows", 1e5) / n)))
+  # Blocks hold whole cells, so a cell can be summarized inside its block. A cell
+  # with more draws than a block is worked through in slices of its draws.
+  chunk = max(1, floor(getOption("tidyfault.chunk_rows", 1e5)))
+  per = max(1, min(cells, floor(chunk / n)))
+  slice = min(chunk, n)
   probs = round(c((1 - level) / 2, (1 + level) / 2), 12)
 
   if (summarise) {
@@ -32,14 +35,21 @@ sim_engine = function(f, spec, K, u = NULL, keep_events = FALSE,
   for (first in seq(1, cells, by = per)) {
     idx = first:min(first + per - 1, cells)
     at = ((first - 1) * n + 1):(idx[length(idx)] * n)
-    P = cell_probs(spec, idx, K)
-    if (binomial) {
-      drawn = draw_binary(f, P, u, keep_events = keep_events)
-      top[at] = drawn$top
-      if (keep_events) failed[at, ] = drawn$events
-      next
+    p = if (binomial) logical(length(at)) else numeric(length(at))
+    for (from in seq(1, n, by = slice)) {
+      draws = from:min(from + slice - 1, n)
+      all_draws = length(draws) == n
+      rows = if (all_draws) seq_along(at) else draws   # a slice is of one cell
+      P = cell_probs(spec, idx, if (all_draws) K else K[draws, , drop = FALSE])
+      if (binomial) {
+        drawn = draw_binary(f, P, if (all_draws) u else u[draws, , drop = FALSE],
+                            keep_events = keep_events)
+        p[rows] = drawn$top
+        if (keep_events) failed[at[rows], ] = drawn$events
+      } else {
+        p[rows] = quantify(f = f, newdata = P, prob = TRUE)
+      }
     }
-    p = quantify(f = f, newdata = P, prob = TRUE)
     if (!summarise) {
       top[at] = p
       next
@@ -94,11 +104,21 @@ run_draws = function(f, spec, n, cv, seed, binomial = FALSE, keep_events = FALSE
   n = as.integer(n)
   k = length(spec$events)
   if (!is.null(seed)) set.seed(seed)
-  z = matrix(stats::rnorm(n * k), nrow = n, ncol = k)
-  u = if (binomial) matrix(stats::runif(n * k), nrow = n, ncol = k)
+  # dim<- and the loop by column work in place: these are the two largest
+  # objects of a run, and matrix() or pmax() on the whole would copy them.
+  K = stats::rnorm(n * k)
+  dim(K) = c(n, k)
+  if (binomial) {
+    u = stats::runif(n * k)
+    dim(u) = c(n, k)
+  }
   # Without uncertainty every draw is the same, so a summary needs only one.
-  K = if (summarise && cv == 0) matrix(1, nrow = 1, ncol = k) else pmax(1 + cv * z, 0)
-  sim_engine(f, spec, K = K, u = u, keep_events = keep_events,
+  if (summarise && cv == 0) {
+    K = matrix(1, nrow = 1, ncol = k)
+  } else {
+    for (j in seq_len(k)) K[, j] = pmax(1 + cv * K[, j], 0)
+  }
+  sim_engine(f, spec, K = K, u = if (binomial) u, keep_events = keep_events,
              summarise = summarise, level = level)
 }
 

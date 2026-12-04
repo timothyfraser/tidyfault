@@ -81,4 +81,5 @@ test_that("the size of a block never changes the table", {
     binary_run(n = 2000, keep_events = TRUE)
   }
   expect_identical(run(1e3), run(1e5))
+  expect_identical(run(333), run(1e5))
 })

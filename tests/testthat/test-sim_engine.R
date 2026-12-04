@@ -15,6 +15,24 @@ test_that("the size of a block never changes the numbers", {
   whole = run(Inf)
   expect_identical(run(1e3), whole)
   expect_identical(run(1e5), whole)
+  expect_identical(run(37), whole)   # a block smaller than one cell
+})
+
+test_that("no block is larger than `tidyfault.chunk_rows`, even when one cell is", {
+  f = it_security_f()
+  withr::local_options(tidyfault.chunk_rows = 100)
+  sizes = integer(0)
+  real = cell_probs
+  local_mocked_bindings(cell_probs = function(...) {
+    P = real(...)
+    sizes <<- c(sizes, nrow(P))
+    P
+  })
+  quantify_ci(f, it_security_rates(), time = 8760, n = 250, seed = 1)
+  expect_identical(sizes, c(100L, 100L, 50L))
+  sizes = integer(0)
+  quantify_sim(f, it_security_rates(), time = c(1, 8760), n = 250, seed = 1, binomial = TRUE)
+  expect_identical(sizes, rep(c(100L, 100L, 50L), 2))
 })
 
 test_that("quantify_sim() returns the draws behind quantify_ci() and needs a time", {

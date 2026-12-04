@@ -94,11 +94,12 @@ def test_chunk_size_changes_nothing(f, rates, monkeypatch):
     t = [0, 4380, 8760]
     a = tf.quantify_sim(f, rates, time=t, n=30, seed=2, binomial=True, keep_events=True)
     c = tf.quantify_ci(f, rates, time=t, n=30, seed=2)
-    monkeypatch.setattr(_sim_engine, "CHUNK_ROWS", 40)
-    b = tf.quantify_sim(f, rates, time=t, n=30, seed=2, binomial=True, keep_events=True)
-    d = tf.quantify_ci(f, rates, time=t, n=30, seed=2)
-    pd.testing.assert_frame_equal(a, b)
-    pd.testing.assert_frame_equal(c, d)
+    for rows in (40, 7):  # 7: a block smaller than one cell, which is then sliced by draw
+        monkeypatch.setattr(_sim_engine, "CHUNK_ROWS", rows)
+        b = tf.quantify_sim(f, rates, time=t, n=30, seed=2, binomial=True, keep_events=True)
+        d = tf.quantify_ci(f, rates, time=t, n=30, seed=2)
+        pd.testing.assert_frame_equal(a, b)
+        pd.testing.assert_frame_equal(c, d)
 
 
 def test_quantify_sim_shape_and_columns(f, rates):
