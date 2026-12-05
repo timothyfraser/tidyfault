@@ -28,8 +28,9 @@ Computes the exact top-event failure probability, the same value as
 When \code{truth_table} is \code{NULL} and \code{f} comes from
 \code{formulate()}, the probability is computed from the tree's formula
 itself, on whole columns of probabilities: an AND gate multiplies its
-inputs' probabilities and an OR gate is one minus the product of their
-complements. That is exact when no basic event appears twice. When a basic
+inputs' probabilities, an OR gate is one minus the product of their
+complements, and NOT, XOR and voting gates have their own rules. That is
+exact when no basic event appears twice. When a basic
 event appears more than once, the formula is split on it: the probability
 is \code{p} times the probability with that event failed plus \code{1 - p}
 times the probability with it working, and each half is simplified and
@@ -37,7 +38,7 @@ computed the same way. No truth table is built, so trees with hundreds of
 basic events take a fraction of a second. If the formula is not one that
 \code{formulate()} writes, or a \code{truth_table} is supplied, the
 failing rows of the truth table are summed in compiled code instead. A tree
-with so many repeated events that more than 200,000 splits are needed falls
+with so many repeated events that more than 2,000,000 splits are needed falls
 back to the truth table when it has 20 basic events or fewer, and stops with
 an error otherwise.
 }

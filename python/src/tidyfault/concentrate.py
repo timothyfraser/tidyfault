@@ -1,11 +1,16 @@
 """R's concentrate(): the minimal cut sets of a fault tree, as strings like
-``"A*B"``. Like R, it runs MOCUS and minimises by absorption: every cut set is a
-product of plain (un-negated) basic events, so the minimal sum of products is
-exactly the cut sets left after dropping duplicates and supersets."""
+``"A*B"``. Like R, it first rewrites NOT, XOR and voting gates and house events
+into AND/OR gates (normal_form.as_and_or), then runs the chosen method and
+minimises by absorption. With NOT or XOR gates a cut set can hold a negated event
+(``"A*!B"``); products that need both ``A`` and ``!A`` are dropped."""
 
 from __future__ import annotations
 
+import warnings
+
 from .formulate import r_sort
+from .normal_form import TidyfaultMessage, as_and_or, drop_contradictions
+from .cutsets_bottomup import cutsets_bottomup
 from .mocus import METHODS, _mocus
 
 
@@ -56,18 +61,52 @@ def _minimal(cutsets):
     return out
 
 
-def concentrate(data, method="mocus_rcpp"):
+def _inform_constant(constant):
+    warnings.warn("The top event " + ("always happens" if constant else "can never happen")
+                  + ", whatever the basic events do, so there are no cut sets to list.",
+                  TidyfaultMessage, stacklevel=3)
+
+
+def concentrate(data, method="bottomup", max_order=None):
     """Minimal cut sets of the tree in ``data`` (the output of curate()).
 
-    Returns a list of strings, one per minimal cut set, events joined by ``*``
-    in R's sorted order, sets ordered as admisc::simplify() orders them: fewer
-    events first, then by the events' positions in the sorted event list.
+    ``method`` is "bottomup" (default), "mocus_rcpp", "mocus_r" or "mocus_original";
+    all four return the same list. ``max_order`` keeps only cut sets with at most
+    that many events. Returns strings with events joined by ``*``, fewer events
+    first, then by the events' positions in the sorted event list.
     """
     if method not in METHODS:
         raise ValueError("'method' should be one of " + ", ".join(repr(m) for m in METHODS))
-    cutsets = _mocus(data)
-    names = r_sort(list(dict.fromkeys(e for cs in cutsets for e in cs)))
-    pos = {n: i for i, n in enumerate(names)}
-    keyed = [sorted(s, key=pos.__getitem__) for s in _minimal(cutsets)]
-    keyed.sort(key=lambda s: (len(s), [pos[e] for e in s]))
-    return ["*".join(s) for s in keyed]
+    if max_order is not None and not (
+            isinstance(max_order, (int, float)) and not isinstance(max_order, bool)
+            and max_order >= 1 and max_order == int(max_order)):
+        raise ValueError("`max_order` must be one whole number, 1 or more, or None for no limit.")
+    # Every method reads AND and OR gates only
+    data = as_and_or(data)
+    constant = data.attrs.get("constant")
+    if constant is not None:
+        _inform_constant(constant)
+        return []
+    if method == "bottomup":
+        out = cutsets_bottomup(data, max_order)
+    else:
+        cutsets = _mocus(data)
+        names = r_sort(list(dict.fromkeys(e for cs in cutsets for e in cs)))
+        pos = {n: i for i, n in enumerate(names)}
+        keyed = [sorted(s, key=pos.__getitem__) for s in _minimal(cutsets)]
+        keyed.sort(key=lambda s: (len(s), [pos[e] for e in s]))
+        out = ["*".join(s) for s in keyed]
+        if max_order is not None:
+            out = [c for c in out if c.count("*") + 1 <= max_order]
+    if data.attrs.get("coherent") is not False:
+        return out
+    out = drop_contradictions(out)
+    if not out and max_order is None:
+        _inform_constant(False)
+    else:
+        warnings.warn(
+            "This tree has NOT or XOR gates, so its cut sets may hold negated events: "
+            "`!A` means that A does not happen. The top event happens exactly when one "
+            "of the tree's cut sets does, but a shorter list may exist.",
+            TidyfaultMessage, stacklevel=2)
+    return out

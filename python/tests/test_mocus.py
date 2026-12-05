@@ -38,7 +38,7 @@ def _as_list(v):
 def _minimal():
     # T -> G1 (or) -> A, B, as in tests/testthat/helper-trees.R
     nodes = pd.DataFrame({"id": [1, 2, 3, 4], "event": ["T", "G1", "A", "B"],
-                          "type": pd.Categorical(["top", "or", "not", "not"], categories=list(tf.NODE_TYPES))})
+                          "type": pd.Categorical(["top", "or", "basic", "basic"], categories=list(tf.NODE_TYPES))})
     edges = pd.DataFrame({"from": [1, 2, 2], "to": [2, 3, 4]})
     return nodes, edges
 
@@ -204,7 +204,7 @@ def test_simulate_shape_matches_r():
     assert list(sim) == ["nodes", "edges", "prob"]
     nodes, edges, prob = sim["nodes"], sim["edges"], sim["prob"]
     assert list(nodes.columns) == ["id", "event", "type"]
-    assert list(nodes["type"].cat.categories) == ["top", "and", "or", "not"]
+    assert list(nodes["type"].cat.categories) == ["top", "and", "or", "basic"]
     assert list(edges.columns) == ["from", "to"]
     assert list(prob.columns) == ["event", "probability"]
     assert list(nodes["event"]) == ["T", "G1", "G2", "G3"] + [f"E{i}" for i in range(1, 9)] + ["G0"]
@@ -243,7 +243,7 @@ def test_simulate_caps_gates_and_degenerate_case():
     capped = tf.simulate(n_gates=10, n_basic=5, seed=0)          # 5 // 2 = 2 gates
     assert list(capped["nodes"]["event"][:3]) == ["T", "G1", "G2"]
     flat = tf.simulate(n_gates=3, n_basic=1, seed=0)             # no room for a gate
-    assert list(flat["nodes"]["type"].astype(str)) == ["top", "not", "or"]
+    assert list(flat["nodes"]["type"].astype(str)) == ["top", "basic", "or"]
     assert list(flat["edges"]["from"]) == [1, 3] and list(flat["edges"]["to"]) == [3, 2]
     one = tf.simulate(n_gates=1, n_basic=4, seed=0)              # one gate: the top's only child
     assert list(one["nodes"]["event"]) == ["T", "G1", "E1", "E2", "E3", "E4"]

@@ -14,6 +14,8 @@ A character string containing the complete boolean equation for the entire fault
 \itemize{
 \item Uses \code{*} (multiplication) to represent AND operations
 \item Uses \code{+} (addition) to represent OR operations
+\item Uses \code{not(A)}, \code{xor(A, B)} and \code{vote(2, A, B, C)} for NOT, XOR and voting gates, and \code{1} or \code{0} for house events
+\item Writes event names that are not valid R names in backticks
 \item Contains only basic event names (no gate references)
 \item Is wrapped in parentheses to preserve order of operations
 \item Represents the top event's boolean logic in terms of all basic events
@@ -24,14 +26,14 @@ This equation can be passed directly to \code{formulate()} to create an executab
 This function extracts the equation for a fault tree from a \code{data.frame} of \code{gate}s and \code{set}s, outputted by \code{curate()}.
 }
 \details{
-This function builds the complete boolean equation through an iterative substitution algorithm:
+This function builds the complete boolean equation in one pass:
 \itemize{
-\item Starts with the top event's \code{set} expression, which may contain references to other gates
-\item Iteratively replaces each gate name with its corresponding \code{set} boolean expression
-\item Continues until no gate names remain in any expression (only basic events remain)
-\item Returns the fully expanded equation from the top event (first row of the data.frame)
+\item Orders the gates once, children first
+\item Counts how many times the written-out equation would mention a basic event; a gate shared by several parents is written out once per parent, so this count can grow very fast
+\item Stops if the count exceeds \code{getOption("tidyfault.max_terms", 1e6)}
+\item Writes each gate from the finished text of its inputs, and returns the text of the top event (first row of the data.frame)
 }
-The algorithm processes gates in order and handles nested gate structures by repeatedly substituting until convergence. The substitution preserves the boolean operators (\code{*} for AND, \code{+} for OR) and parentheses structure created by \code{curate()}.
+The boolean operators (\code{*} for AND, \code{+} for OR) and parentheses match the \code{set} strings created by \code{curate()}. Gates that refer to each other in a cycle are reported by name.
 }
 \examples{
 

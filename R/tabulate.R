@@ -2,9 +2,9 @@
 #'
 #' This function *tabulates* a `data.frame` of `N` minimum cutsets in your fault tree, describing each `mincut` set, a `query` used to filter a table of all sets, the number of `cutsets` that include that `mincut`, the total number of cutsets leading to `failure`, and the `coverage` (percentage of `cutsets` covered out of total failures) for that `mincut`.
 #'
-#' @param data (Required) Output from `concentrate()` function. Expects a character vector of minimum cutset expressions (e.g., `"A * B"`).
+#' @param data (Required) Output from `concentrate()` function. Expects a character vector of minimum cutset expressions (e.g., `"A * B"`). Cut sets with negated events (e.g., `"A*!B"`), which come from trees with NOT or XOR gates, stop with an error.
 #' @param formula (Required) Function output from `formulate()`. Used to generate the truth table for calculating coverage statistics.
-#' @param method (Optional) Character string specifying the method used in `concentrate()`. Default is `"mocus_rcpp"`. Supported values are `"mocus_rcpp"`, `"mocus_r"`, and `"mocus_original"`.
+#' @param method (Optional) Character string specifying the method used in `concentrate()`. Default is `"mocus_rcpp"`. Takes the same values as in `concentrate()`, and gives the same table for all of them.
 #' @param query (Optional) Logical - Whether to include the query column in the output. Default is `FALSE`.
 #' 
 #' @return A `data.frame` (tibble) with one row per minimum cutset, containing:
@@ -49,10 +49,15 @@
 tabulate = function(
   data,
   formula,
-  method = c("mocus_rcpp", "mocus_r", "mocus_original"),
+  method = "mocus_rcpp",
   query = FALSE
 ){
-  method = match.arg(method)
+  method = match.arg(method, eval(formals(concentrate)$method))
+  if (any(grepl("(^|[*])[ (]*!", data))) {
+    stop("tabulate() cannot read cut sets that hold negated events (written `!A`). ",
+         "They come from trees with NOT or XOR gates; tabulate() works for trees ",
+         "without those gates.", call. = FALSE)
+  }
   # Testing values
   # formula = myfunction
   # data = mymin
@@ -92,7 +97,7 @@ tabulate = function(
       # then classify cutset values as positive (no tilde = 1) or negative (tilde = 0)
       value = if_else(str_detect(event, "[~]"), 0, 1),
       # then construct a label
-      label = paste(event, "==", value)) %>%
+      label = paste(quote_event(event), "==", value)) %>%
     # For each cutset
     group_by(mincut) %>%
     # Consolidate labels into 1 query per minimal cutset

@@ -1,8 +1,50 @@
-# tidyfault (development version)
+# tidyfault 0.2.0
 
-* `concentrate()` is much faster on trees with many cut sets: duplicate and superset cut sets are now removed in compiled code using bit sets, so a tree with 1,024 minimal cut sets takes a fraction of a second instead of seconds, and trees with hundreds of thousands of MOCUS products now finish; the results are unchanged, and long runs can be interrupted.
+## Trees
 
-* `quantify()` with `prob = TRUE` (and so `quantify_if()`, `quantify_when()` and `quantify_ci()`) no longer builds the full truth table: it applies the tree's formula to the probability columns directly, AND as a product and OR as one minus the product of complements, and splits on any basic event that appears more than once, so the exact probability of a tree with hundreds of basic events takes a fraction of a second instead of running out of memory beyond about 22 events; the results are unchanged.
+* Basic events now have `type = "basic"`. The type `"not"` is now a NOT gate. Trees that use `"not"` for basic events, as 0.1.0 did, still work: a node typed `"not"` with no children is read as a basic event, with one message per session. The bundled trees use `"basic"`.
+
+* Event names no longer have to be R names: `A-1`, `Pump 1` and `2B` work like any other. Before, `A-1` was read as "A minus 1" and the event disappeared from the tree. Only names that hold a backtick or a `*`, start with `!`, or are `not`, `xor` or `vote` are refused.
+
+* New gate types: `"not"`, `"xor"` (exactly one of two inputs fails) and `"vote"` (at least `k` of the inputs fail, with `k` in a column of `nodes`). New house events, `"true"` and `"false"`, for a condition that is fixed on or off. They work in `curate()`, `equate()`, `formulate()`, `quantify()`, `concentrate()` and `plot()`.
+
+* Trees can be hundreds of gates deep. Before, `formulate()` failed at about 48 levels.
+
+## Cut sets
+
+* `concentrate()` gains `max_order`, which lists only the cut sets with at most that many events. Large trees can have millions of cut sets, nearly all of which need many failures at once.
+
+* `concentrate()` has a new default method, `"bottomup"`. It returns the same cut sets in the same order and finishes on trees with shared gates and repeated events where the older methods could not. It also returns large results much faster: 100,000 cut sets take a fraction of a second.
+
+* `concentrate()` works on trees with NOT and XOR gates. A cut set can then hold a negated event, written `!A`, and a message says that a shorter list may exist.
+
+## Probability and uncertainty
+
+* `quantify()` with `prob = TRUE` solves trees with many repeated events in compiled code, without a truth table, and keeps its precision for very small probabilities. This also speeds up `quantify_ci()`, `quantify_if()` and `quantify_when()`.
+
+* `quantify_ci()` with probabilities and no `time` is deprecated. It still works, with one warning per session, and will be removed in a later release. Give failure rates, or an event table, and a `time`.
+
+* `quantify_ci()`, `quantify_if()` and `quantify_when()` accept an event table: one row per basic event, with columns `event`, `dist`, `p1` and `p2`. Each basic event can follow its own life distribution, `"exponential"`, `"weibull"`, `"gamma"`, `"lognormal"` or `"normal"`. A what-if multiplier or a cut multiplies a rate and divides a life, so a multiplier of 0.1 always means the event fails ten times more slowly.
+
+* `quantify_ci()`, `quantify_if()` and `quantify_when()` use far less memory on large runs, and warn when `cv` is above about 1/3, where the Normal draws start to go below zero.
+
+* `quantify_importance()` is new. It ranks basic events by the Birnbaum, criticality and Fussell-Vesely measures, risk achievement worth and risk reduction worth, with optional uncertainty intervals.
+
+* `quantify_sim()` is new. It returns the simulated draws behind `quantify_ci()`. With `binomial = TRUE` it simulates systems in which each basic event has failed by each time or has not, so failures can be counted.
+
+## Other changes
+
+* `curate()` stops when an edge points to an `id` that is not in `nodes`, or when a gate has no inputs, instead of dropping the input silently.
+
+* `equate()` is much faster on large trees, and stops with a clear message when a tree's written-out equation would be impractically long.
+
+* `gate_house()`, `gate_not()`, `gate_vote()` and `gate_xor()` are new shape functions for `plot()`.
+
+* `quantify_if()` keeps the order of `events` when two what-ifs give exactly the same result, as its help page says.
+
+* `tabulate()` takes the same methods as `concentrate()`.
+
+* The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`.
 
 # tidyfault 0.1.0
 

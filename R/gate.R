@@ -2,7 +2,7 @@
 #'
 #' This internal function gathers all gate polygons for a set of supplied gate types and their x and y coordinates.
 #' 
-#' @param data (Required) data.frame of nodes with coordinates. Must include columns for `x` and `y` coordinates, and at least one row where the gate type is `"and"`, `"or"`, or `"top"`.
+#' @param data (Required) data.frame of nodes with coordinates. Must include columns for `x` and `y` coordinates, and at least one row where the gate type is `"and"`, `"or"`, `"top"`, `"not"`, `"xor"` or `"vote"`.
 #' @param group (Default = `"id"`) Character string naming the column in `data` that contains unique identifiers for grouping nodes. Default is `"id"`.
 #' @param gate (Default = `"type"`) Character string naming the column in `data` that contains gate types. Must contain values `"and"`, `"or"`, or `"top"`. Default is `"type"`.
 #' @param size (Default = 1) Numeric value controlling the diameter of gate polygons. Larger values create bigger gate shapes.
@@ -24,7 +24,7 @@
 #' nodes <- tibble::tibble(
 #'   id = 1:3,
 #'   event = c("T", "G1", "G2"),
-#'   type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "not")),
+#'   type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "basic")),
 #'   x = c(0, -1, 1),
 #'   y = c(1, 0, 0)
 #' )
@@ -41,7 +41,7 @@
 gate = function(data, group = "id", gate = "type", size = 1, res = 50){
   data %>%
     rename(group = !!sym(group), gate = !!sym(gate)) %>%
-    filter(gate %in% c("and", "or", "top")) %>%
+    filter(gate %in% c("and", "or", "top", "not", "xor", "vote")) %>%
     group_by(group, gate) %>%
     reframe(get_gate(x, y, gate = gate, size = size, res = res))
 }

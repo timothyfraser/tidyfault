@@ -5,9 +5,9 @@ id,event,type
 4,G3,or
 5,G4,and
 6,G5,or
-7,A,not
-8,B,not
-9,B,not
-10,C,not
-11,C,not
-12,D,not
+7,A,basic
+8,B,basic
+9,B,basic
+10,C,basic
+11,C,basic
+12,D,basic

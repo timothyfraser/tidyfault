@@ -2,7 +2,8 @@
 
 A Python port of **tidyfault**, the R package for tidy fault tree analysis by
 Timothy Fraser and Jingyao Tong (GPL-3; <https://github.com/timothyfraser/tidyfault>).
-Pure Python (pandas, numpy, igraph and matplotlib), no compiled code of its own.
+Pure Python (pandas, numpy, scipy, igraph and matplotlib), no compiled code of its own.
+Requires Python 3.10 or newer; `scipy` (1.10 or newer) supplies the life distributions.
 
 **Design rule: R is the reference.** Function names, argument names, column
 names, column order, row order and return shapes match R. Where the two
@@ -41,12 +42,17 @@ A fault tree is two tables, exactly as in R:
 
 | table | columns | meaning |
 |---|---|---|
-| `nodes` | `id`, `event`, `type` | one row per node; `type` is `top`, `and`, `or` or `not` (not a gate = basic event), a Categorical with R's factor levels in R's order |
+| `nodes` | `id`, `event`, `type` | one row per node; `type` is `top`, `basic` (a basic event), `and`, `or`, `not`, `xor`, `vote`, `true` or `false`, a Categorical with R's factor levels in R's order |
 | `edges` | `from`, `to` | one row per link, parent id to child id |
 
 A basic event that feeds two branches appears twice in `nodes`, same `event`,
-different `id`. The top event is not a gate: there is exactly one `top` node,
-it has exactly one child, and that child is an `and` or `or` gate. `curate()`
+different `id`. Basic events have `type = "basic"`. Trees from 0.1.0 that typed
+them `"not"` still load: a `not` node with no children is read as a basic
+event, with one message per session. A `not` gate has one child, an `xor` gate
+exactly two, and a `vote` gate needs `k` (at least `k` of its inputs fail) in a
+`k` column of `nodes`. The house events `true` and `false` are conditions fixed
+on or off. Event names may hold spaces and hyphens (`Pump 1`, `A-1`). The top event is not a gate: there is exactly one `top` node,
+it has exactly one child, and that child is a gate (`and`, `or`, `not`, `xor` or `vote`). `curate()`
 refuses anything else with R's message, word for word, which names the top
 event and its children and asks for an `or` or `and` gate between them.
 `tf.validate_tree(nodes, edges)` (Python only) checks a tree and names every
@@ -77,8 +83,57 @@ problem it finds, including that one.
 | `quantify_if(f, data, cut, time, events, ci, n, cv, level, seed)` | `quantify_if(f, data, cut=0.05, time=None, events=None, ci=False, n=1000, cv=0.2, level=0.90, seed=None)` | ported; equals R to 1e-9 on 4 cases (`event, p_top, baseline, change, pct_change`, biggest drop first); `ci=True` adds `lower`, `upper` from `quantify_ci()` |
 | `quantify_when(f, data, ..., time, baseline, ci, n, cv, level, seed)` | `quantify_when(f, data, /, scenarios=None, time=<0 to 87600 by 4380>, baseline="Neither", ci=True, n=1000, cv=0.2, level=0.90, seed=None, **kwargs)`; scenarios as `{"Fix A": {"MN": 0.1}}` | ported; with `ci=False` equals R to 1e-9 on 3 cases; `scenario` is a Categorical with R's factor levels |
 | `quantify_ci(f, data, n, cv, time, level, seed, draws)` | `quantify_ci(f, data, n=1000, cv=0.2, time=None, level=0.90, seed=None, draws=False)`; `seed` may be a numpy `Generator` | ported; same shape, statistics and common random numbers as R; draws differ from R's (see deviation); evaluates in chunks of 1,000 rows to spare memory |
+| `quantify_sim(f, data, time, n, cv, seed, binomial, keep_events)` | `quantify_sim(f, data, time=None, n=1000, cv=0.2, seed=None, binomial=False, keep_events=False)` | new in 0.2.0; one row per draw, with `p_top`; with `binomial=True` one simulated system per row, with `top` (`True` or `False`: each basic event has failed by `time`, or has not) |
+| `quantify_importance(f, data, time, events, ci, n, cv, level, seed)` | `quantify_importance(f, data, time=None, events=None, ci=False, n=1000, cv=0.2, level=0.90, seed=None)` | new in 0.2.0; Birnbaum, criticality, Fussell-Vesely, `raw` and `rrw` per basic event, biggest first |
 | `simulate(n_gates, n_basic, p_range, seed)` | `simulate(n_gates=3, n_basic=8, p_range=(0.01, 0.2), seed=None)` | ported; returns `{"nodes", "edges", "prob"}`, R's list shape; seeded draws differ from R's (see deviation) |
 | `illustrate(nodes, edges, type, node_key, layout = "tree", size, scale_size, res)` | `illustrate(nodes, edges, type="nodes", node_key="id", layout="tree", size=0.25, scale_size=False, res=50)` returns a DataFrame or a dict of `nodes`/`edges`/`gates`(/`pairwise`) | ported (igraph Reingold-Tilford tree layout); coordinates match R to 1e-9 on 5 trees; only `layout="tree"` |
+| `plot(x, ...)` (ggplot) | `plot(ill, ...)` returns a matplotlib `Figure`; `to_png(fig, path, dpi=300)` | ported; same shapes, viridis fills, labels and legend as R |
+
+## Event tables and the three layers of uncertainty
+
+`quantify_ci()`, `quantify_sim()`, `quantify_when()`, `quantify_if()` and
+`quantify_importance()` accept an **event table** in place of one row of rates:
+a DataFrame with one row per basic event and the columns `event`, `dist`, `p1`
+and `p2`. `dist` is `"exponential"`, `"weibull"`, `"gamma"`, `"lognormal"` or
+`"normal"`. The numbers are in the units of `time`.
+
+| `dist` | `p1` | `p2` | probability of failing by `t` |
+|---|---|---|---|
+| `exponential` | failure rate | not used | `1 - exp(-p1 * t)` |
+| `weibull` | characteristic life | shape | `1 - exp(-(t / p1) ** p2)` |
+| `gamma` | rate | shape | gamma CDF, shape `p2`, rate `p1` |
+| `lognormal` | median life | sigma | normal CDF of `log(t / p1) / p2` |
+| `normal` | mean life | sigma | normal CDF of `(t - p1) / p2` |
+
+Chance enters in three layers. Layer 1 is optional: the numbers are uncertain,
+a Normal band of `cv` (default 0.2, an assumption; `cv=0` turns it off) around
+each. Layer 2 is always on: each event has some probability of failing by
+`time`. Layer 3 is optional: `quantify_sim(binomial=True)` simulates systems in
+which each event has failed by `time`, or has not. Count the systems; never
+take percentiles of `top`. A what-if multiplier multiplies a rate and divides a
+life, so 0.1 means the event fails ten times more slowly. Passing probabilities
+with no `time` to `quantify_ci()` is deprecated, as in R.
+
+```python
+import numpy as np
+import pandas as pd
+import tidyfault as tf
+
+nodes = tf.data.load_data("it_security_nodes")
+edges = tf.data.load_data("it_security_edges")
+f = tf.formulate(tf.equate(tf.curate(nodes, edges)))
+probs = tf.data.load_data("it_security_probs")   # probabilities at 10,000 hours
+rates = -np.log(1 - probs) / 10000                # exponential rates per hour
+
+events = pd.DataFrame({"event": rates.columns, "dist": "exponential",
+                       "p1": rates.iloc[0].to_numpy(), "p2": np.nan})
+events.loc[events.event == "MN", ["dist", "p1", "p2"]] = ["weibull", 30000, 3]
+
+tf.quantify_ci(f, events, time=[8760, 43800], seed=1)     # p_top, lower, upper
+sims = tf.quantify_sim(f, events, time=8760, n=5000, seed=2, binomial=True)
+sims["top"].mean()                                         # share of systems failed
+tf.quantify_importance(f, rates, time=8760).head(3)
+```
 
 ## Deliberate deviations from R
 
@@ -118,4 +173,3 @@ Python must reproduce word for word. A full run takes a few seconds.
 the tree tables changed by the repair of `db`, `ai` and `security` were
 rewritten from R with `write.csv(d, path, row.names = FALSE, quote = FALSE)`
 (factors as character), which reproduces the other tree CSVs byte for byte.
-| `plot(x, ...)` (ggplot) | `plot(ill, ...)` returns a matplotlib `Figure`; `to_png(fig, path, dpi=300)` | ported; same shapes, viridis fills, labels and legend as R |

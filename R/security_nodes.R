@@ -12,7 +12,7 @@
 #'   `"G0"`, `"G2"`, `"G3"`, `"G4"` mean gates; `"G0"` (id 12) is the top event's one gate. `"VE"` = Vulnerability exists, `"ES"` = Exploit successful,
 #'   `"PH"` = Phishing, `"MW"` = Malware, `"UA"` = Unauthorized access, `"WP"` = Weak password,
 #'   `"N2F"` = No 2FA.}
-#'   \item{type}{`factor` classification as "top", "and", "or", or "not" (meaning "not" a gate).}
+#'   \item{type}{`factor` classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree). Before tidyfault 0.2.0 basic events were typed "not"; that type is now the NOT gate.}
 #' }
 #'
 #' @details

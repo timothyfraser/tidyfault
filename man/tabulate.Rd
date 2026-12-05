@@ -4,19 +4,14 @@
 \alias{tabulate}
 \title{Coverage of each minimal cut set}
 \usage{
-tabulate(
-  data,
-  formula,
-  method = c("mocus_rcpp", "mocus_r", "mocus_original"),
-  query = FALSE
-)
+tabulate(data, formula, method = "mocus_rcpp", query = FALSE)
 }
 \arguments{
-\item{data}{(Required) Output from \code{concentrate()} function. Expects a character vector of minimum cutset expressions (e.g., \code{"A * B"}).}
+\item{data}{(Required) Output from \code{concentrate()} function. Expects a character vector of minimum cutset expressions (e.g., \code{"A * B"}). Cut sets with negated events (e.g., \code{"A*!B"}), which come from trees with NOT or XOR gates, stop with an error.}
 
 \item{formula}{(Required) Function output from \code{formulate()}. Used to generate the truth table for calculating coverage statistics.}
 
-\item{method}{(Optional) Character string specifying the method used in \code{concentrate()}. Default is \code{"mocus_rcpp"}. Supported values are \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}.}
+\item{method}{(Optional) Character string specifying the method used in \code{concentrate()}. Default is \code{"mocus_rcpp"}. Takes the same values as in \code{concentrate()}, and gives the same table for all of them.}
 
 \item{query}{(Optional) Logical - Whether to include the query column in the output. Default is \code{FALSE}.}
 }

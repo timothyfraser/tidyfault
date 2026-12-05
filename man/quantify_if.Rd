@@ -25,7 +25,10 @@ basic event.}
 \code{f} (extra columns are ignored): a one-row data frame or tibble, or a
 named numeric vector. With \code{time}, the values are failure rates
 (events per hour, by default); without it, they are failure
-probabilities.}
+probabilities. Or an event table, one row per basic event, with columns
+\code{event}, \code{dist}, \code{p1} and \code{p2}; see
+\code{\link{quantify_ci}} for the distributions. An event table needs
+\code{time}.}
 
 \item{cut}{(Optional) The share to cut each value by, in \code{(0, 1]}: each
 event's value is multiplied by \code{1 - cut}. Default \code{0.05} (a 5\\%
@@ -77,15 +80,19 @@ is, and measures how much the probability of the top event drops. It is a
 one-at-a-time sensitivity analysis of the top event.
 }
 \details{
-The baseline and every what-if go through \code{quantify(f, prob =
-  TRUE)} in one call, so the exact (truth-table) top event probability is
-used throughout. The cut is applied to the value in \code{data} before any
-conversion: with \code{time}, the rate is cut and then turned into a
-probability, which is what a fix to a component does.
+A cut is a rate factor of \code{1 - cut}. For an exponential event
+it multiplies the failure rate, as before. For a Weibull, lognormal or
+normal event it divides the life by \code{1 - cut}, so a cut of 0.9 always
+means the event fails ten times more slowly; \code{cut = 1} means it never
+fails. The cut is applied to the event before it becomes a probability of
+failing by \code{time}, which is what a fix to a component does. The
+baseline and every what-if go through \code{quantify(f, prob = TRUE)}, so
+the exact (truth-table) top event probability is used throughout.
 
 With \code{ci = TRUE}, the baseline and every what-if share the same
-random draws (common random numbers), so the intervals can be compared
-row to row.
+random draws (common random numbers), so the intervals can be compared row
+to row. \code{\link{quantify_ci}} describes the three layers of
+uncertainty and their limits.
 }
 \examples{
 library(dplyr)

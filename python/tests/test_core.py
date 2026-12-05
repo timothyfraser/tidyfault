@@ -36,7 +36,7 @@ def _as_list(v):
 def _minimal():
     # T -> G1 (or) -> A, B: the top event is not a gate (SPEC TF4.2)
     nodes = pd.DataFrame({"id": [1, 2, 3, 4], "event": ["T", "G1", "A", "B"],
-                          "type": pd.Categorical(["top", "or", "not", "not"], categories=tf.NODE_TYPES)})
+                          "type": pd.Categorical(["top", "or", "basic", "basic"], categories=tf.NODE_TYPES)})
     edges = pd.DataFrame({"from": [1, 2, 2], "to": [2, 3, 4]})
     return nodes, edges
 
@@ -205,7 +205,7 @@ def test_gate_helpers_round_trip():
         assert len(placed) == len(g)
         back_x = (placed["x"] - 3.0 + 1) / 2 * (g["x"].max() - g["x"].min()) + g["x"].min()
         assert np.allclose(back_x, g["x"], atol=1e-12)
-    assert tf.get_gate(0, 0, gate="not") is None
+    assert tf.get_gate(0, 0, gate="bogus") is None
     with pytest.raises(TypeError, match='argument "res" is missing'):
         tf.gate_and(size=1)
 
@@ -234,12 +234,12 @@ def _bad_trees():
     db_old_nodes = db_nodes[db_nodes["event"] != "G0"].reset_index(drop=True)
     db_old_edges = db_edges[db_edges["from"] != 1].replace({"from": {14: 1}}).reset_index(drop=True)
     return {
-        "two_children": (n([1, 2, 3], ["T", "A", "B"], ["top", "not", "not"]), e([1, 1], [2, 3])),
-        "zero_children": (n([1, 2], ["T", "A"], ["top", "not"]), e([], [])),
-        "basic_child": (n([1, 2], ["T", "A"], ["top", "not"]), e([1], [2])),
-        "unknown_child": (n([1, 2], ["T", "A"], ["top", "not"]), e([1], [9])),
-        "two_tops": (n([1, 2, 3], ["T", "U", "A"], ["top", "top", "not"]), e([1, 2], [3, 3])),
-        "no_top": (n([1, 2], ["G", "A"], ["or", "not"]), e([1], [2])),
+        "two_children": (n([1, 2, 3], ["T", "A", "B"], ["top", "basic", "basic"]), e([1, 1], [2, 3])),
+        "zero_children": (n([1, 2], ["T", "A"], ["top", "basic"]), e([], [])),
+        "basic_child": (n([1, 2], ["T", "A"], ["top", "basic"]), e([1], [2])),
+        "unknown_child": (n([1, 2], ["T", "A"], ["top", "basic"]), e([1], [9])),
+        "two_tops": (n([1, 2, 3], ["T", "U", "A"], ["top", "top", "basic"]), e([1, 2], [3, 3])),
+        "no_top": (n([1, 2], ["G", "A"], ["or", "basic"]), e([1], [2])),
         "db_old": (db_old_nodes, db_old_edges),
     }
 
@@ -281,7 +281,7 @@ def test_validate_tree():
     with pytest.raises(ValueError) as err:
         tf.validate_tree(nodes, bad_edges)
     msg = str(err.value)
-    assert "unknown node id(s): [99]" in msg and "('not') node id(s) with children: [7]" in msg
+    assert "unknown node id(s): [99]" in msg and "('basic', 'true' or 'false') node id(s) with children: [7]" in msg
 
 
 def test_equate_refuses_a_cycle():
@@ -295,4 +295,4 @@ def test_every_r_dataset_is_bundled():
     for n in ("fakenodes", "fakeedges", "db_nodes", "db_edges", "db_probs", "db_outcomes_binary",
               "db_outcomes_prob", "db_outcomes_rates", "ai_nodes", "ai_edges", "ai_probs"):
         assert n in names
-    assert tf.data.fakenodes["type"].cat.categories.tolist() == ["top", "and", "or", "not"]
+    assert tf.data.fakenodes["type"].cat.categories.tolist() == ["top", "and", "or", "basic"]

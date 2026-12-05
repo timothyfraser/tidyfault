@@ -23,6 +23,73 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// absorb_strings_cpp
+CharacterVector absorb_strings_cpp(IntegerVector flat, IntegerVector lens, int n_events, IntegerVector rank, CharacterVector names);
+RcppExport SEXP _tidyfault_absorb_strings_cpp(SEXP flatSEXP, SEXP lensSEXP, SEXP n_eventsSEXP, SEXP rankSEXP, SEXP namesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type flat(flatSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lens(lensSEXP);
+    Rcpp::traits::input_parameter< int >::type n_events(n_eventsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type rank(rankSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type names(namesSEXP);
+    rcpp_result_gen = Rcpp::wrap(absorb_strings_cpp(flat, lens, n_events, rank, names));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cutsets_bottomup_cpp
+CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, LogicalVector child_is_gate, IntegerVector order, CharacterVector names, CharacterVector gate_names, int max_order, double max_sets);
+RcppExport SEXP _tidyfault_cutsets_bottomup_cpp(SEXP gate_typeSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_is_gateSEXP, SEXP orderSEXP, SEXP namesSEXP, SEXP gate_namesSEXP, SEXP max_orderSEXP, SEXP max_setsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type gate_type(gate_typeSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_flat(child_flatSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_start(child_startSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_end(child_endSEXP);
+    Rcpp::traits::input_parameter< LogicalVector >::type child_is_gate(child_is_gateSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type names(namesSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type gate_names(gate_namesSEXP);
+    Rcpp::traits::input_parameter< int >::type max_order(max_orderSEXP);
+    Rcpp::traits::input_parameter< double >::type max_sets(max_setsSEXP);
+    rcpp_result_gen = Rcpp::wrap(cutsets_bottomup_cpp(gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dd_test_formula_cpp
+Rcpp::List dd_test_formula_cpp(Rcpp::IntegerVector type, Rcpp::IntegerVector k, Rcpp::IntegerVector child_start, Rcpp::IntegerVector child_end, Rcpp::IntegerVector child_kind, Rcpp::IntegerVector child_val, int n_events, double max_rows, bool collect);
+RcppExport SEXP _tidyfault_dd_test_formula_cpp(SEXP typeSEXP, SEXP kSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_kindSEXP, SEXP child_valSEXP, SEXP n_eventsSEXP, SEXP max_rowsSEXP, SEXP collectSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type type(typeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type k(kSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child_start(child_startSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child_end(child_endSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child_kind(child_kindSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child_val(child_valSEXP);
+    Rcpp::traits::input_parameter< int >::type n_events(n_eventsSEXP);
+    Rcpp::traits::input_parameter< double >::type max_rows(max_rowsSEXP);
+    Rcpp::traits::input_parameter< bool >::type collect(collectSEXP);
+    rcpp_result_gen = Rcpp::wrap(dd_test_formula_cpp(type, k, child_start, child_end, child_kind, child_val, n_events, max_rows, collect));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dd_test_pairs_cpp
+Rcpp::List dd_test_pairs_cpp(int n_pairs, bool pairwise, double max_rows);
+RcppExport SEXP _tidyfault_dd_test_pairs_cpp(SEXP n_pairsSEXP, SEXP pairwiseSEXP, SEXP max_rowsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n_pairs(n_pairsSEXP);
+    Rcpp::traits::input_parameter< bool >::type pairwise(pairwiseSEXP);
+    Rcpp::traits::input_parameter< double >::type max_rows(max_rowsSEXP);
+    rcpp_result_gen = Rcpp::wrap(dd_test_pairs_cpp(n_pairs, pairwise, max_rows));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mocus_cpp_impl
 List mocus_cpp_impl(IntegerVector gate_ids, IntegerVector gate_types, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, int top_id);
 RcppExport SEXP _tidyfault_mocus_cpp_impl(SEXP gate_idsSEXP, SEXP gate_typesSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP top_idSEXP) {
@@ -36,6 +103,20 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< IntegerVector >::type child_end(child_endSEXP);
     Rcpp::traits::input_parameter< int >::type top_id(top_idSEXP);
     rcpp_result_gen = Rcpp::wrap(mocus_cpp_impl(gate_ids, gate_types, child_flat, child_start, child_end, top_id));
+    return rcpp_result_gen;
+END_RCPP
+}
+// prob_direct_cpp_impl
+Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events, Rcpp::NumericMatrix P, double max_splits);
+RcppExport SEXP _tidyfault_prob_direct_cpp_impl(SEXP formulaSEXP, SEXP eventsSEXP, SEXP PSEXP, SEXP max_splitsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type formula(formulaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::CharacterVector >::type events(eventsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type P(PSEXP);
+    Rcpp::traits::input_parameter< double >::type max_splits(max_splitsSEXP);
+    rcpp_result_gen = Rcpp::wrap(prob_direct_cpp_impl(formula, events, P, max_splits));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -55,7 +136,12 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_tidyfault_absorb_cpp_impl", (DL_FUNC) &_tidyfault_absorb_cpp_impl, 3},
+    {"_tidyfault_absorb_strings_cpp", (DL_FUNC) &_tidyfault_absorb_strings_cpp, 5},
+    {"_tidyfault_cutsets_bottomup_cpp", (DL_FUNC) &_tidyfault_cutsets_bottomup_cpp, 10},
+    {"_tidyfault_dd_test_formula_cpp", (DL_FUNC) &_tidyfault_dd_test_formula_cpp, 9},
+    {"_tidyfault_dd_test_pairs_cpp", (DL_FUNC) &_tidyfault_dd_test_pairs_cpp, 3},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},
+    {"_tidyfault_prob_direct_cpp_impl", (DL_FUNC) &_tidyfault_prob_direct_cpp_impl, 4},
     {"_tidyfault_quantify_prob_cpp_impl", (DL_FUNC) &_tidyfault_quantify_prob_cpp_impl, 3},
     {NULL, NULL, 0}
 };

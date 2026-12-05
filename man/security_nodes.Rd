@@ -14,7 +14,7 @@ A data frame with 12 rows and 3 columns:
 \code{"G0"}, \code{"G2"}, \code{"G3"}, \code{"G4"} mean gates; \code{"G0"} (id 12) is the top event's one gate. \code{"VE"} = Vulnerability exists, \code{"ES"} = Exploit successful,
 \code{"PH"} = Phishing, \code{"MW"} = Malware, \code{"UA"} = Unauthorized access, \code{"WP"} = Weak password,
 \code{"N2F"} = No 2FA.}
-\item{type}{\code{factor} classification as "top", "and", "or", or "not" (meaning "not" a gate).}
+\item{type}{\code{factor} classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree). Before tidyfault 0.2.0 basic events were typed "not"; that type is now the NOT gate.}
 }
 }
 }

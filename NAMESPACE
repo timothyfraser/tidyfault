@@ -8,8 +8,12 @@ export(equate)
 export(formulate)
 export(gate)
 export(gate_and)
+export(gate_house)
+export(gate_not)
 export(gate_or)
 export(gate_top)
+export(gate_vote)
+export(gate_xor)
 export(get_gate)
 export(illustrate)
 export(mocus)
@@ -23,27 +27,31 @@ export(quantify_binary)
 export(quantify_binary_fast)
 export(quantify_ci)
 export(quantify_if)
+export(quantify_importance)
 export(quantify_prob)
 export(quantify_prob_fast)
+export(quantify_sim)
 export(quantify_when)
 export(simulate)
 export(tabulate)
 importFrom(Rcpp,sourceCpp)
 importFrom(dplyr,
   "%>%",
+  across,
   any_of,
   arrange,
   bind_rows,
   case_when,
   desc,
+  distinct,
   everything,
   filter,
   group_by,
   if_else,
+  inner_join,
   left_join,
   mutate,
   n,
-  na_if,
   pick,
   reframe,
   rename,
@@ -95,8 +103,7 @@ importFrom(stringr,
   str_remove,
   str_replace,
   str_replace_all,
-  str_split,
-  str_trim
+  str_split
 )
 importFrom(tibble,
   as_tibble,

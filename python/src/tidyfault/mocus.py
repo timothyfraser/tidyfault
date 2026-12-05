@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from collections import deque
 
-METHODS = ("mocus_rcpp", "mocus_r", "mocus_original")
+METHODS = ("bottomup", "mocus_rcpp", "mocus_r", "mocus_original")
+MOCUS_METHODS = METHODS[1:]
 
 
 def _gate_table(data):
@@ -72,8 +73,8 @@ def mocus(data, method="mocus_rcpp"):
     mocus_r() element for element ("mocus_original", R's historical loop, is
     accepted as a label only).
     """
-    if method not in METHODS:
-        raise ValueError("'method' should be one of " + ", ".join(repr(m) for m in METHODS))
+    if method not in MOCUS_METHODS:
+        raise ValueError("'method' should be one of " + ", ".join(repr(m) for m in MOCUS_METHODS))
     return _mocus(data)
 
 

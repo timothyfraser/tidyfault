@@ -5,7 +5,7 @@
     tidyfault.data.available()                           # every name
 
 ``*_nodes`` tables get ``type`` back as a Categorical with R's levels
-``top, and, or, not``. Whole-number columns (ids, 0/1 indicators) load as int64;
+``top, and, or, basic``. Whole-number columns (ids, 0/1 indicators) load as int64;
 R stores them as double, the values are identical.
 """
 
@@ -15,8 +15,7 @@ from importlib.resources import files
 
 import pandas as pd
 
-from .tree import NODE_TYPES
-
+_NODE_LEVELS = ["top", "and", "or", "basic"]   # the levels of the R datasets
 DATA_DIR = files("tidyfault").joinpath("data")  # a Traversable: works from a wheel too
 
 
@@ -33,7 +32,7 @@ def load_data(name: str) -> pd.DataFrame:
     with path.open("rb") as handle:
         df = pd.read_csv(handle, keep_default_na=False, na_values=["NA"])
     if "type" in df.columns and {"id", "event"} <= set(df.columns):
-        df["type"] = pd.Categorical(df["type"], categories=list(NODE_TYPES))
+        df["type"] = pd.Categorical(df["type"], categories=_NODE_LEVELS)
     return df
 
 

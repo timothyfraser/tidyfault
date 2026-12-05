@@ -94,20 +94,60 @@ def gate_top(size=2, res=None) -> pd.DataFrame:
     return pd.DataFrame({"x": x - size / 2, "y": y - size / 2})
 
 
+def gate_not(size=2, res=None) -> pd.DataFrame:
+    """NOT gate polygon: a triangle with a small circle at its tip (columns ``x``, ``y``)."""
+    _need_res(res, "gate_not")
+    r = 0.1
+    theta = _seq(-np.pi / 2, 3 * np.pi / 2, max(res, 8))
+    x = np.concatenate(([0, 1, 0.5], 0.5 + r * np.cos(theta), [0.5]))
+    y = np.concatenate(([0, 0, 0.8], 0.9 + r * np.sin(theta), [0.8]))
+    return pd.DataFrame({"x": (x - 0.5) * size, "y": (y - 0.5) * size})
+
+
+def gate_xor(size=2, res=None) -> pd.DataFrame:
+    """XOR gate polygon: the OR shape plus a second curve behind its base."""
+    _need_res(res, "gate_xor")
+    g = gate_or(size=size, res=res)
+    curves = [g.iloc[:res], g.iloc[res:2 * res]]
+    base = curves[int(np.argmin([c["y"].mean() for c in curves]))]
+    base = base.iloc[np.argsort(base["x"].to_numpy(), kind="stable")].reset_index(drop=True)
+    low = base.copy()
+    low["y"] = low["y"] - 0.3 * (g["y"].max() - g["y"].min())
+    n = len(base)
+    return pd.concat([g, low, base.iloc[[n - 1]], low.iloc[[n - 1]], low.iloc[::-1]], ignore_index=True)
+
+
+def gate_vote(size=2, res=None) -> pd.DataFrame:
+    """Voting gate polygon: a hexagon (columns ``x``, ``y``)."""
+    _need_res(res, "gate_vote")
+    theta = np.arange(6) * np.pi / 3
+    return pd.DataFrame({"x": size / 2 * np.cos(theta), "y": size / 2 * np.sin(theta)})
+
+
+def gate_house(size=2, res=None) -> pd.DataFrame:
+    """House polygon for house events (columns ``x``, ``y``)."""
+    _need_res(res, "gate_house")
+    return pd.DataFrame({"x": (np.array([0, 1, 1, 0.5, 0]) - 0.5) * size,
+                         "y": (np.array([0, 0, 0.6, 1, 0.6]) - 0.5) * size})
+
+
+_SHAPES = {"or": gate_or, "and": gate_and, "not": gate_not, "xor": gate_xor,
+           "vote": gate_vote, "house": gate_house}
+GATE_SHAPES = ("top", "and", "or", "not", "xor", "vote", "house")
+
+
 def _recycle(v, n):
     v = np.asarray(v, dtype=float).ravel()
     return v[0] if v.size == 1 else np.resize(v, n)
 
 
 def get_gate(x, y, gate, size=1, res=50):
-    """Gate polygon of type ``gate`` (``"and"``, ``"or"`` or ``"top"``) centred on
+    """Gate polygon of type ``gate`` (``"and"``, ``"or"``, ``"top"``, ``"not"``, ``"xor"``, ``"vote"`` or ``"house"``) centred on
     ``(x, y)``. Returns a DataFrame with ``x``, ``y``; ``None`` for any other type
     (R returns ``NULL``)."""
     gate = pd.unique(pd.Series(np.atleast_1d(np.asarray(gate, dtype=object))).astype(str))[0]
-    if gate == "or":
-        g = gate_or(size=size, res=res)
-    elif gate == "and":
-        g = gate_and(size=size, res=res)
+    if gate in _SHAPES:
+        g = _SHAPES[gate](size=size, res=res)
     elif gate == "top":
         g = gate_top(size=size, res=res)
         n = len(g)
@@ -130,7 +170,7 @@ def gate(data, group="id", gate="type", size=1, res=50) -> pd.DataFrame:
     in sorted order, like R's ``group_by(group, gate) %>% reframe(get_gate(...))``.
     """
     df = data.rename(columns={group: "group", gate: "gate"})
-    df = df[df["gate"].astype(str).isin(["and", "or", "top"])]
+    df = df[df["gate"].astype(str).isin(["and", "or", "top", "not", "xor", "vote"])]
     pieces = []
     for (grp, gt), sub in df.groupby(["group", "gate"], sort=True, observed=True):
         poly = get_gate(sub["x"].to_numpy(), sub["y"].to_numpy(), gate=sub["gate"].astype(str).to_numpy(),

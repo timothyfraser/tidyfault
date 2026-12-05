@@ -14,8 +14,8 @@ A data frame with 8 rows and 3 columns:
 \code{"G3"} are gates. The basic events are \code{"Phishing"}, \code{"Credential"}
 (credential compromise), \code{"Insider"} (insider threat), and
 \code{"Unauthorized"} (unauthorized access).}
-\item{type}{\code{factor} classification as "top", "and", "or", or "not"
-(meaning "not" a gate).}
+\item{type}{\code{factor} classification as "top", "and", "or", or "basic"
+(a basic event, the leaf of the tree).}
 }
 }
 }

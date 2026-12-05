@@ -30,9 +30,9 @@ if (requireNamespace("pkgload", quietly = TRUE) && file.exists("R/plot.R")) {
 
 <img src="man/figures/logo.png" align="right" width="120" style="float: right; margin-left: 1rem;" alt="tidyfault logo" />
 
-## Tidy *Fault Tree Analysis* (FTA) for R
+## Fault Tree Analysis at Scale
 
-**`tidyfault`** uses `tidyverse`, `tidygraph`, and related tools to visualize fault trees, identify minimal cutsets, and evaluate failure outcomes.
+**`tidyfault`** uses `tidyverse`, `tidygraph`, and related tools to visualize fault trees, identify minimal cut sets, and evaluate failure outcomes. A **fault tree** shows how basic events (small failures) combine, through gates, into one top event (the large failure). A **cut set** is a group of basic events that, failing together, cause the top event.
 
 Fault tree methods are used in aerospace, energy, safety, and security contexts. The package keeps trees in rectangular **nodes** and **edges** tables so you can combine FTA with familiar data manipulation and plotting tools in R.
 
@@ -62,11 +62,12 @@ Fault tree methods are used in aerospace, energy, safety, and security contexts.
 
 | Capability | What tidyfault provides |
 |------------|-------------------------|
-| Tidy inputs | Fault trees as [`nodes` / `edges`](https://tidyfault.netlify.app/reference/curate.html) tables (one row per gate or basic event, one row per directed link). |
+| Tidy inputs | Fault trees as [`nodes` / `edges`](https://tidyfault.netlify.app/reference/curate.html) tables: one row per gate or basic event, and one row per link from a gate to its input. |
 | Core pipeline | [`curate()`](https://tidyfault.netlify.app/reference/curate.html) → [`equate()`](https://tidyfault.netlify.app/reference/equate.html) → [`formulate()`](https://tidyfault.netlify.app/reference/formulate.html) → [`calculate()`](https://tidyfault.netlify.app/reference/calculate.html) → [`concentrate()`](https://tidyfault.netlify.app/reference/concentrate.html) → [`tabulate()`](https://tidyfault.netlify.app/reference/tabulate.html). |
-| Minimal cutsets | MOCUS-style expansion ([`mocus()`](https://tidyfault.netlify.app/reference/mocus.html), Rcpp-backed by default) plus boolean reduction in [`concentrate()`](https://tidyfault.netlify.app/reference/concentrate.html). |
+| Gate types | AND, OR, voting ("2 of 3"), NOT and XOR gates, plus house events, in the [gate types](https://tidyfault.netlify.app/articles/gate-types.html) article. |
+| Minimal cut sets | [`concentrate()`](https://tidyfault.netlify.app/reference/concentrate.html) lists them, with `max_order` to keep only the small ones. It works on deep trees with shared gates and repeated events. |
 | Visualization | [`illustrate()`](https://tidyfault.netlify.app/reference/illustrate.html) and [`plot()`](https://tidyfault.netlify.app/reference/plot.html) for **ggplot2** / **igraph** fault tree layouts. |
-| Quantification | [`quantify()`](https://tidyfault.netlify.app/reference/quantify.html) for binary scenarios or top-event probabilities over many rows at once. |
+| Quantification | [`quantify()`](https://tidyfault.netlify.app/reference/quantify.html) for binary scenarios or top-event probabilities over many rows at once, and [`quantify_ci()`](https://tidyfault.netlify.app/reference/quantify_ci.html) for uncertainty intervals. |
 | Documentation | [Articles](https://tidyfault.netlify.app/articles/index.html) on workflows, plotting, `quantify()`, and simulation. |
 
 
@@ -104,7 +105,7 @@ library(tidyfault)
 library(tidyverse)
 ```
 
-Next, let's get some fake data to work with, including **nodes** and **edges** in our fault tree.
+Next, let's get some fake data to work with, including **nodes** and **edges** in our fault tree. `nodes` has one row per event, with its `id`, `event` name and `type` (`"top"`, `"and"`, `"or"`, or `"basic"`). `edges` links a gate's `id` (`from`) to an input's `id` (`to`).
 
 ```{r data}
 #Load example data into our environment
@@ -146,14 +147,14 @@ mycombos = myfunction %>% calculate()
 head(mycombos)
 ```
 
-5. `concentrate()` our gate structure into the minimum cutsets, the smallest sets of events necessary to cause system failure. This function uses Boolean minimization to find the minimum cutsets.
+5. `concentrate()` our gate structure into the minimal cut sets, the smallest sets of events necessary to cause system failure. Large trees can have millions of cut sets; `max_order = 2` lists only those with at most two events.
 
 ```{r concentrate}
 mymin = mygates %>% concentrate()
 mymin
 ```
 
-6. `tabulate()` the minimum cutsets and how much coverage they have over the total paths to failure found with `calculate()`. `tabulate()` needs both the minimum cutsets and the formula (function from step 3).
+6. `tabulate()` the minimal cut sets and how much coverage they have over the total paths to failure found with `calculate()`. `tabulate()` needs both the minimum cutsets and the formula (function from step 3).
 
 ```{r tabulate}
 mytable = tabulate(mymin, formula = myfunction)
@@ -171,7 +172,7 @@ myplot <- plot(
 myplot
 ```
 
-8. `quantify()` to evaluate specific scenarios (binary) or top-event probabilities.
+8. `quantify()` to evaluate specific scenarios (binary) or top-event probabilities. Give it a table with one row per scenario to evaluate many at once.
 
 ```{r quantify}
 # Binary scenario evaluation
@@ -179,6 +180,37 @@ quantify(myfunction, c(TRUE, FALSE, TRUE, FALSE))
 
 # Probabilistic evaluation
 quantify(myfunction, c(0.10, 0.20, 0.05, 0.15), prob = TRUE)
+
+# Many scenarios at once: one row each
+scenarios = tibble(A = c(0.1, 0.2, 0.3), B = 0.2, C = 0.05, D = 0.15)
+quantify(myfunction, scenarios, prob = TRUE)
+```
+
+9. `quantify_ci()` with an event table (one row per basic event, with its life distribution) to get an uncertainty interval for the top event's probability at a given time.
+
+```{r quantify-ci}
+events = tibble(
+  event = c("A", "B", "C", "D"),
+  dist = c("exponential", "exponential", "weibull", "lognormal"),
+  p1 = c(0.001, 0.002, 400, 600), # a failure rate, or a life in hours
+  p2 = c(NA, NA, 2, 0.5)          # the shape, where there is one
+)
+quantify_ci(myfunction, events, time = 100, n = 500, seed = 1)
+```
+
+### More gate types
+
+Besides AND and OR, trees can have voting gates ("2 of 3 pumps"), NOT and XOR gates, and house events (a condition fixed on or off). A voting gate takes its threshold `k` from a column of `nodes`.
+
+```{r vote}
+vnodes = tibble(
+  id = 1:5,
+  event = c("Pumping fails", "2 of 3 pumps fail", "Pump A", "Pump B", "Pump C"),
+  type = c("top", "vote", "basic", "basic", "basic"),
+  k = c(NA, 2, NA, NA, NA)
+)
+vedges = tibble(from = c(1, 2, 2, 2), to = c(2, 3, 4, 5))
+curate(vnodes, vedges) %>% concentrate()
 ```
 
 ### Workflow (All at Once!)
