@@ -13,6 +13,14 @@ cutsets_bottomup_cpp <- function(gate_type, child_flat, child_start, child_end, 
     .Call(`_tidyfault_cutsets_bottomup_cpp`, gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets)
 }
 
+dd_test_formula_cpp <- function(type, k, child_start, child_end, child_kind, child_val, n_events, max_rows, collect) {
+    .Call(`_tidyfault_dd_test_formula_cpp`, type, k, child_start, child_end, child_kind, child_val, n_events, max_rows, collect)
+}
+
+dd_test_pairs_cpp <- function(n_pairs, pairwise, max_rows) {
+    .Call(`_tidyfault_dd_test_pairs_cpp`, n_pairs, pairwise, max_rows)
+}
+
 mocus_cpp_impl <- function(gate_ids, gate_types, child_flat, child_start, child_end, top_id) {
     .Call(`_tidyfault_mocus_cpp_impl`, gate_ids, gate_types, child_flat, child_start, child_end, top_id)
 }
