@@ -64,42 +64,50 @@ curate = function(nodes, edges){
   check_top(nodes, edges)
   check_edges(nodes, edges)
 
-  # Every node as a possible child, with its name as the equation writes it.
-  # A house event is a constant: 1 (on) or 0 (off).
-  children = nodes %>%
-    select(to = id, child = event, child_type = type) %>%
-    mutate(
-      child = as.character(child),
-      item = case_when(child_type == "true" ~ "1", child_type == "false" ~ "0", TRUE ~ child),
-      text = if_else(child_type %in% c("true", "false"), item, quote_event(child)))
+  # The top event and the gates with their inputs, in node order and then edge
+  # order. A house event is a constant: 1 (on) or 0 (off).
+  event = as.character(nodes$event)
+  type = as.character(nodes$type)
+  house = type %in% c("true", "false")
+  item = ifelse(type == "true", "1", ifelse(type == "false", "0", event))
+  text = ifelse(house, item, quote_event(event))
 
-  gates = nodes %>%
-    # Keep the top event and the gates, and join in the children of each
-    filter(!type %in% leaf_types()) %>%
-    select(id, gate = event, type, any_of("k")) %>%
-    inner_join(by = c("id" = "from"), y = edges, relationship = "many-to-many") %>%
-    left_join(by = "to", y = children) %>%
-    # Gates are identified by name, so each child counts once per gate name
-    distinct(gate, child, .keep_all = TRUE) %>%
-    # One row per gate, with its inputs as text in the grammar of the equation
-    # and as a list
-    group_by(gate) %>%
-    summarize(
-      type = unique(type),
-      class = factor(if_else(type == "top", "top", "gate"), levels = c("top", "gate")),
-      n = length(item),
-      across(any_of("k"), unique),
-      text = list(text),
-      items = list(item)) %>%
-    # Top event first, followed by the gates
-    arrange(class, gate)
+  from = match(edges$from, nodes$id)
+  keep = which(!is.na(from) & !type[from] %in% leaf_types())
+  keep = keep[order(from[keep])]
+  to = match(edges$to[keep], nodes$id)
+  from = from[keep]
+  # Gates are identified by name, so each input counts once per gate name
+  name = event[from]
+  first = !duplicated(paste(name, event[to], sep = ""))
+  from = from[first]
+  to = to[first]
 
-  # Only a tree with a voting gate has thresholds
-  k = if ("vote" %in% gates$type) gates$k
+  # One row per gate, with its inputs as text in the grammar of the equation
+  # and as a list
+  name = name[first]
+  gate = unique(name)
+  rows = from[match(gate, name)]
+  group = match(name, gate)
+  gates = tibble::tibble(
+    gate = nodes$event[rows],
+    type = nodes$type[rows],
+    class = factor(ifelse(as.character(nodes$type[rows]) == "top", "top", "gate"), levels = c("top", "gate")),
+    n = base::tabulate(group, nbins = length(rows)))
+  group = factor(group, levels = seq_along(rows))
+  text = unname(split(text[to], group))
+  items = unname(split(item[to], group))
+  # Top event first, followed by the gates
+  o = order(as.integer(gates$class), gates$gate, method = "radix")
+  gates = gates[o, ]
+  text = text[o]
+  items = items[o]
+  k = if ("vote" %in% gates$type) nodes[["k"]][rows][o]
   gates$set = vapply(seq_len(nrow(gates)), function(i) {
-    equate_gate_text(gates$type[i], gates$text[[i]], k[i])
+    equate_gate_text(gates$type[i], text[[i]], k[i])
   }, "")
-  gates = select(gates, gate, type, class, n, set, items)
+  gates$items = items
+  gates = gates[c("gate", "type", "class", "n", "set", "items")]
   if (!is.null(k)) gates$k = k
   gates
 }
