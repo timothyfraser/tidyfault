@@ -13,25 +13,34 @@ test_that("a shared gate is written out once per parent", {
     " ( ( ( (C * D)  + A)  *  ( (C * D)  + B) ) ) ")
 })
 
-test_that("a chain of doubly shared gates stops with a clear message", {
+test_that("a chain of doubly shared gates is written once per gate", {
   n = 30
   g = paste0("G", seq_len(n))
   gates = tibble::tibble(
     gate = c("T", g),
-    type = c("top", rep("and", n)),
+    type = c("top", rep("and", n - 1), "or"),
     set = c(" (G1) ", paste0(" (", g[-1], " * ", g[-1], ") "), " (A + B) "))
   elapsed = system.time(
-    expect_error(equate(gates), "times (limit", fixed = TRUE))[["elapsed"]]
+    expect_error(equate(gates, form = "full"), "times (limit", fixed = TRUE))[["elapsed"]]
   expect_lt(elapsed, 1)
+  elapsed = system.time(
+    expect_message(eq <- equate(gates), class = "tidyfault_switch"))[["elapsed"]]
+  expect_lt(elapsed, 1)
+  expect_length(eq, 30)
+  expect_identical(names(eq)[2:30], paste0("G", 2:30))
+  f = formulate(eq)
+  expect_true(quantify(f, c(A = 1, B = 0)))
+  expect_false(quantify(f, c(A = 0, B = 0)))
 })
 
 test_that("the limit can be raised or lowered", {
   gates = tibble::tibble(
     gate = c("T", "G"), type = c("top", "or"), set = c(" (G) ", " (A + B) "))
   withr::local_options(tidyfault.max_terms = 1)
-  expect_error(equate(gates), "limit 1)", fixed = TRUE)
+  expect_error(equate(gates, form = "full"), "limit 1)", fixed = TRUE)
+  expect_no_message(expect_identical(equate(gates), " ( (A + B) ) "))
   withr::local_options(tidyfault.max_terms = 2)
-  expect_identical(equate(gates), " ( (A + B) ) ")
+  expect_no_message(expect_identical(equate(gates), " ( (A + B) ) "))
 })
 
 test_that("a 400-gate tree is written out quickly", {

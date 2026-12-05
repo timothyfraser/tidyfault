@@ -2,7 +2,7 @@
 #'
 #' This function *formulates* a character string (the boolean equation of a fault tree) into an R \code{function} that evaluates system failure. Handles AND, OR, NOT, XOR and voting gates, and trees of any depth.
 #' 
-#' @param formula (Required) A character string containing the boolean logic equation of a fault tree. Should use `*` for AND operations, `+` for OR operations, `not(A)`, `xor(A, B)` and `vote(2, A, B, C)` for the other gates, and parentheses for grouping. The equation should contain only basic event names (no gate references); a name that is not a valid R name, such as `A-1`, is written in backticks. Typically output from `equate()`.
+#' @param formula (Required) A character string containing the boolean logic equation of a fault tree. Should use `*` for AND operations, `+` for OR operations, `not(A)`, `xor(A, B)` and `vote(2, A, B, C)` for the other gates, and parentheses for grouping. The equation should contain only basic event names (no gate references); a name that is not a valid R name, such as `A-1`, is written in backticks. Typically output from `equate()`. A named character vector in the compact form of `equate()` (the top event, then each repeated part) is also accepted: the function sets each part once, from the basic events up, and then gives the top equation.
 #' 
 #' @return A function object that:
 #'   \itemize{
@@ -42,10 +42,22 @@
 #' formula <- formulate(equation)
 #' formula
 #'
+#' # A gate used twice, written once under its name
+#' shared = data.frame(
+#'   gate = c("T", "G1", "G2", "G3"),
+#'   type = c("and", "or", "or", "and"),
+#'   set = c("(G1 * G2)", "(G3 + A)", "(G3 + B)", "(C * D)"),
+#'   items = I(list(c("G1", "G2"), c("G3", "A"), c("G3", "B"), c("C", "D"))))
+#' eq = equate(shared, form = "compact")
+#' tibble::enframe(eq)
+#' formulate(eq)
+#'
 #' # Evaluate across all combinations of basic events
 #' calculate(formula)
 
 formulate = function(formula){
+  if (length(formula) > 1L) return(formulate_compact(formula))
+
   # Parse the equation, and take one argument per basic event, sorted by name
   body = parse_equation(formula)
   events = sort(all.vars(body))
@@ -53,6 +65,43 @@ formulate = function(formula){
 
   # The package namespace holds not(), xor() and vote(), so the function works,
   # and prints, the same in every session
+  rlang::new_function(args, body, env = asNamespace("tidyfault"))
+}
+
+# The function of a compact equation: the parts are set once, children first.
+formulate_compact = function(eq) {
+  parts = names(eq)[-1]
+  if (is.null(names(eq)) || any(is.na(names(eq)) | names(eq) == "")) {
+    stop("formulate(): every element of a compact equation needs a name: the top event, then each part.",
+      call. = FALSE)
+  }
+  dup = unique(parts[duplicated(parts)])
+  if (length(dup) > 0L) {
+    stop("formulate(): the part ", dup[1], " is defined twice.", call. = FALSE)
+  }
+  exprs = lapply(unname(eq), parse_equation)
+  used = unique(unlist(lapply(exprs, all.vars)))
+  unused = setdiff(parts, used)
+  if (length(unused) > 0L) {
+    stop("formulate(): the part ", unused[1], " is never used.", call. = FALSE)
+  }
+  # A part may only be used by equations before it; otherwise its name is also
+  # a basic event, or the order is wrong
+  for (i in seq_along(parts) + 1L) {
+    later = unlist(lapply(exprs[seq(i, length(eq))], all.vars))
+    if (parts[i - 1L] %in% later) {
+      stop("formulate(): the part ", parts[i - 1L], " is used by itself or by a part written before it. ",
+        "Give it a name that no basic event has, and list each part after the equations that use it.",
+        call. = FALSE)
+    }
+  }
+  if (any(parts %in% c("not", "xor", "vote"))) {
+    stop("formulate(): a part has the name of a function of the package (not, xor or vote).", call. = FALSE)
+  }
+  events = sort(setdiff(used, parts))
+  steps = lapply(rev(seq_along(eq)[-1]), function(i) call("<-", as.name(names(eq)[i]), exprs[[i]]))
+  body = as.call(c(list(as.name("{")), steps, list(exprs[[1]])))
+  args = rlang::rep_named(events, list(rlang::missing_arg()))
   rlang::new_function(args, body, env = asNamespace("tidyfault"))
 }
 
