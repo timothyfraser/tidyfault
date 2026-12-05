@@ -36,6 +36,15 @@ quantify_binary_fast = function(f, newdata) {
            paste(missing_events, collapse = ", "))
 
     X = as.matrix(newdata[, fargs, drop = FALSE])
+    if (is_formulate_function(f)) {
+      X = matrix(as.logical(X), nrow = nrow(X), ncol = ncol(X))
+      args = lapply(seq_along(fargs), function(i) X[, i])
+      names(args) = fargs
+      out = rep_len(as.logical(eval_logical(f, args)), nrow(X))
+      # A missing input gives a missing outcome
+      out[rowSums(is.na(X)) > 0L] = NA
+      return(out)
+    }
     X = matrix(as.integer(as.logical(X)), nrow = nrow(X), ncol = ncol(X))
     args = as.list(as.data.frame(X, stringsAsFactors = FALSE))
     names(args) = fargs
@@ -54,6 +63,12 @@ quantify_binary_fast = function(f, newdata) {
       stop("newdata must contain values for all basic events. Missing: ",
            paste(missing_events, collapse = ", "))
 
+    if (is_formulate_function(f)) {
+      args = lapply(newdata[fargs], as.logical)
+      out = as.logical(eval_logical(f, args))
+      if (anyNA(unlist(args))) out = rep_len(NA, length(out))
+      return(out)
+    }
     args = lapply(newdata[fargs], function(x) as.integer(as.logical(x)))
     as.logical(do.call(f, args) >= 1)
   }
