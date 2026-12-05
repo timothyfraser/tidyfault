@@ -102,6 +102,33 @@ def test_chunk_size_changes_nothing(f, rates, monkeypatch):
         pd.testing.assert_frame_equal(c, d)
 
 
+@pytest.mark.parametrize("block", [7, 30, 1000])  # smaller than, equal to, larger than n
+def test_draw_block_changes_nothing(f, rates, monkeypatch, block):
+    t = [0, 4380, 8760]
+    kw = dict(time=t, n=30, seed=2)
+    a = tf.quantify_sim(f, rates, binomial=True, keep_events=True, **kw)
+    a2 = tf.quantify_sim(f, rates, **kw)
+    c = tf.quantify_ci(f, rates, **kw)
+    monkeypatch.setattr(_sim_engine, "DRAW_BLOCK", block)
+    pd.testing.assert_frame_equal(a, tf.quantify_sim(f, rates, binomial=True, keep_events=True, **kw),
+                                  check_exact=True)
+    pd.testing.assert_frame_equal(a2, tf.quantify_sim(f, rates, **kw), check_exact=True)
+    pd.testing.assert_frame_equal(c, tf.quantify_ci(f, rates, **kw), check_exact=True)
+
+
+def test_blocked_draws_are_the_one_call_draws():
+    rng = np.random.default_rng(3)
+    z = rng.standard_normal(size=(25, 4))
+    u = rng.random(size=(25, 4))
+    s = _sim_engine._StreamDraws(25, 4, 1.0, np.random.default_rng(3), None)
+    got = np.vstack([s.take(m)[0] for m in (10, 10, 5)])
+    assert np.array_equal(got, np.maximum(z + 1, 0))
+    r = np.random.default_rng(3)
+    r.standard_normal(size=(25, 4))
+    s = _sim_engine._StreamDraws(25, 4, 1.0, np.random.default_rng(3), r)
+    assert np.array_equal(np.vstack([s.take(m)[1] for m in (10, 10, 5)]), u)
+
+
 def test_quantify_sim_shape_and_columns(f, rates):
     out = tf.quantify_sim(f, rates, time=[100, 8760], n=20, seed=1)
     assert list(out.columns) == ["time", "sim", "p_top"]

@@ -2,8 +2,9 @@
 quantify_if(): R's sim_engine(), cell_probs(), spec_point() and run_draws().
 
 Every cell (a scenario and a time) is evaluated for every draw, in blocks of
-whole cells, so a large run never holds all of its probabilities at once. The
-block size changes memory use, never the numbers."""
+draws and, within a block, of whole cells, so a large run never holds all of
+its random numbers or probabilities at once. The block size changes memory
+use, never the numbers."""
 
 from __future__ import annotations
 
@@ -17,9 +18,11 @@ from .quantify import quantify
 
 # Rows (cells x draws) per block. Set it to a smaller number to test chunking.
 CHUNK_ROWS = 100_000
+# Draws (rows of the n x k Normal and uniform numbers) made and evaluated at once.
+DRAW_BLOCK = 20_000
 # quantify() checks every possible state of the tree for every row; with many
 # events that is a large array, so it gets at most this many rows at once.
-_EVAL_ROWS = 1000
+_EVAL_ROWS = 20_000
 
 _session_flags: dict = {}
 
@@ -88,68 +91,89 @@ def cell_probs(spec, idx, K):
     return P
 
 
-def sim_engine(f, spec, K, u=None, keep_events=False, summarise=False, level=0.90):
+class _ArrayDraws:
+    """Draws that are already in memory: ``K`` and, optionally, ``u`` (n x k)."""
+
+    def __init__(self, K, u=None):
+        self.n, self.binomial, self._K, self._u, self._at = K.shape[0], u is not None, K, u, 0
+
+    def take(self, m):
+        at, self._at = self._at, self._at + m
+        return self._K[at:at + m], None if self._u is None else self._u[at:at + m]
+
+
+class _StreamDraws:
+    """Draws made a block at a time. ``z_rng`` stands at the start of the Normal
+    numbers and ``u_rng`` (with ``binomial``) at the start of the uniform ones,
+    so the blocks are the very numbers one call for all n rows would give."""
+
+    def __init__(self, n, k, cv, z_rng, u_rng=None):
+        self.n, self.k, self.cv, self.binomial = n, k, cv, u_rng is not None
+        self._z, self._u = z_rng, u_rng
+
+    def take(self, m):
+        z = self._z.standard_normal(size=(m, self.k))
+        z *= self.cv
+        z += 1
+        K = np.maximum(z, 0, out=z)
+        return K, (self._u.random(size=(m, self.k)) if self.binomial else None)
+
+
+def sim_engine(f, spec, K=None, u=None, keep_events=False, summarise=False, level=0.90, draws=None):
     """Evaluate the top event for every cell of ``spec`` and every draw.
 
     ``K`` is an n x k array of rate factors (one row per draw), reused by every
     cell: common random numbers. ``u``, if given, is an n x k array of uniform
-    numbers, also reused: then each event has failed or has not. ``summarise``
-    keeps each cell's median and central ``level`` interval and drops the draws
-    (not with ``u``). Returns a DataFrame ordered by cell, then draw: the keys,
-    then ``p_top``, ``lower``, ``upper`` (summarise); or ``sim`` and ``p_top``;
-    or, with ``u``, ``sim``, ``top`` and, with ``keep_events``, one 0/1 column
-    per basic event."""
-    n = K.shape[0]
+    numbers, also reused: then each event has failed or has not. ``draws``
+    instead makes them a block of rows at a time (see ``run_draws``).
+    ``summarise`` keeps each cell's median and central ``level`` interval and
+    drops the draws (not with ``u``). Returns a DataFrame ordered by cell, then
+    draw: the keys, then ``p_top``, ``lower``, ``upper`` (summarise); or ``sim``
+    and ``p_top``; or, with ``u``, ``sim``, ``top`` and, with ``keep_events``,
+    one 0/1 column per basic event."""
+    if draws is None:
+        draws = _ArrayDraws(K, u)
+    n = draws.n
     cells = len(spec["row"])
     events = spec["events"]
-    binomial = u is not None
-    per = max(1, min(cells, int(CHUNK_ROWS // n)))
+    binomial = draws.binomial
+    m = max(1, min(n, DRAW_BLOCK, CHUNK_ROWS))
     probs = np.round([(1 - level) / 2, (1 + level) / 2], 12)
 
-    if summarise:
-        p_top = np.zeros(cells)
-        lower = np.zeros(cells)
-        upper = np.zeros(cells)
-    else:
-        top = np.zeros(cells * n, dtype=bool if binomial else float)
-        failed = np.zeros((cells * n, len(events)), dtype="int64") if keep_events else None
+    top = np.zeros((cells, n), dtype=bool if binomial else float)
+    failed = np.zeros((cells, n, len(events)), dtype="int64") if keep_events else None
 
-    for first in range(0, cells, per):
-        idx = np.arange(first, min(first + per, cells))
-        at = slice(first * n, (idx[-1] + 1) * n)
-        p = np.zeros(len(idx) * n, dtype=bool if binomial else float)
-        # A cell with more draws than a block is worked through in slices of its draws.
-        for start in range(0, n, CHUNK_ROWS):
-            draws = slice(start, min(start + CHUNK_ROWS, n))
-            rows = slice(None) if draws.stop - start == n else draws  # a slice is of one cell
-            P = cell_probs(spec, idx, K[draws])
+    for start in range(0, n, m):
+        mm = min(m, n - start)
+        Kb, ub = draws.take(mm)
+        per = max(1, CHUNK_ROWS // mm)
+        for first in range(0, cells, per):
+            idx = np.arange(first, min(first + per, cells))
+            P = cell_probs(spec, idx, Kb)
             if not binomial:
-                p[rows] = evaluate(f, P, events)
+                top[idx, start:start + mm] = evaluate(f, P, events).reshape(len(idx), mm)
                 continue
-            X = (np.tile(u[draws], (len(idx), 1)) < P).astype("int64")
-            p[rows] = np.concatenate([
+            X = (np.tile(ub, (len(idx), 1)) < P).astype("int64")
+            del P
+            top[idx, start:start + mm] = np.concatenate([
                 np.atleast_1d(quantify(f, newdata=pd.DataFrame(X[i:i + _EVAL_ROWS], columns=events),
                                        prob=False)).astype(bool)
-                for i in range(0, X.shape[0], _EVAL_ROWS)])
+                for i in range(0, X.shape[0], _EVAL_ROWS)]).reshape(len(idx), mm)
             if keep_events:
-                failed[at, :][rows, :] = X
-        if not summarise:
-            top[at] = p
-            continue
-        pm = p.reshape(len(idx), n)
-        p_top[idx] = np.median(pm, axis=1)
-        lower[idx] = np.quantile(pm, probs[0], axis=1)
-        upper[idx] = np.quantile(pm, probs[1], axis=1)
+                failed[idx, start:start + mm, :] = X.reshape(len(idx), mm, len(events))
 
     keys = spec["keys"]
     if summarise:
         out = keys.copy().reset_index(drop=True)
-        out["p_top"], out["lower"], out["upper"] = p_top, lower, upper
+        out["p_top"] = np.median(top, axis=1)
+        out["lower"] = np.quantile(top, probs[0], axis=1)
+        out["upper"] = np.quantile(top, probs[1], axis=1)
         return out
     out = keys.iloc[np.repeat(np.arange(cells), n)].reset_index(drop=True)
     out["sim"] = np.tile(np.arange(1, n + 1, dtype="int64"), cells)
-    out["top" if binomial else "p_top"] = top
+    out["top" if binomial else "p_top"] = top.reshape(-1)
     if keep_events:
+        failed = failed.reshape(cells * n, len(events))
         for j, e in enumerate(events):
             out[e] = failed[:, j]
     return out
@@ -171,13 +195,19 @@ def run_draws(f, spec, n, cv, seed, binomial=False, keep_events=False, summarise
     n = int(n)
     k = len(spec["events"])
     rng = np.random.default_rng(seed)
-    z = rng.standard_normal(size=(n, k))
-    u = rng.random(size=(n, k)) if binomial else None
+    block = max(1, min(n, DRAW_BLOCK, CHUNK_ROWS))
+    if binomial:
+        # The uniforms come after all n x k Normals: a second generator, copied
+        # from the first, is moved past them (the Normals are made and dropped).
+        z_rng = np.random.Generator(type(rng.bit_generator)())
+        z_rng.bit_generator.state = rng.bit_generator.state
+        for start in range(0, n, block):
+            rng.standard_normal(size=(min(block, n - start), k))
+        u_rng = rng
+    else:
+        z_rng, u_rng = rng, None
     # Without uncertainty every draw is the same, so a summary needs only one.
     if summarise and cv == 0:
-        K = np.ones((1, k))
-    else:  # in place: this and ``u`` are the largest objects of a run
-        z *= cv
-        z += 1
-        K = np.maximum(z, 0, out=z)
-    return sim_engine(f, spec, K=K, u=u, keep_events=keep_events, summarise=summarise, level=level)
+        return sim_engine(f, spec, K=np.ones((1, k)), summarise=True, level=level)
+    draws = _StreamDraws(n, k, cv, z_rng, u_rng)
+    return sim_engine(f, spec, keep_events=keep_events, summarise=summarise, level=level, draws=draws)
