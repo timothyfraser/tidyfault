@@ -7,7 +7,7 @@
 formulate(formula)
 }
 \arguments{
-\item{formula}{(Required) A character string containing the boolean logic equation of a fault tree. Should use \code{*} for AND operations, \code{+} for OR operations, \code{not(A)}, \code{xor(A, B)} and \code{vote(2, A, B, C)} for the other gates, and parentheses for grouping. The equation should contain only basic event names (no gate references); a name that is not a valid R name, such as \code{A-1}, is written in backticks. Typically output from \code{equate()}.}
+\item{formula}{(Required) A character string containing the boolean logic equation of a fault tree. Should use \code{*} for AND operations, \code{+} for OR operations, \code{not(A)}, \code{xor(A, B)} and \code{vote(2, A, B, C)} for the other gates, and parentheses for grouping. The equation should contain only basic event names (no gate references); a name that is not a valid R name, such as \code{A-1}, is written in backticks. Typically output from \code{equate()}. A named character vector in the compact form of \code{equate()} (the top event, then each repeated part) is also accepted: the function sets each part once, from the basic events up, and then gives the top equation.}
 }
 \value{
 A function object that:
@@ -47,6 +47,16 @@ equation <- curate(nodes = fakenodes, edges = fakeedges) \%>\%
    equate()
 formula <- formulate(equation)
 formula
+
+# A gate used twice, written once under its name
+shared = data.frame(
+  gate = c("T", "G1", "G2", "G3"),
+  type = c("and", "or", "or", "and"),
+  set = c("(G1 * G2)", "(G3 + A)", "(G3 + B)", "(C * D)"),
+  items = I(list(c("G1", "G2"), c("G3", "A"), c("G3", "B"), c("C", "D"))))
+eq = equate(shared, form = "compact")
+tibble::enframe(eq)
+formulate(eq)
 
 # Evaluate across all combinations of basic events
 calculate(formula)
