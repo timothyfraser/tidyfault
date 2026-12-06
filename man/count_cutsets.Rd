@@ -25,7 +25,9 @@ to list with \code{concentrate()}.
 A tree without NOT or XOR gates is counted from its decision diagram,
 without listing any cut set. A tree with NOT or XOR gates is counted from the
 list of \code{concentrate()}, which gives its message; a negated event counts as
-one event.
+one event. The decision diagram stops with an error when it passes
+\code{getOption("tidyfault.max_nodes", 2e7)} rows. Counts are exact up to 2^53,
+about 9e15.
 }
 \examples{
 data("fakenodes")

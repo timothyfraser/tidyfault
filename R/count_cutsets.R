@@ -15,7 +15,9 @@
 #' @details A tree without NOT or XOR gates is counted from its decision diagram,
 #'   without listing any cut set. A tree with NOT or XOR gates is counted from the
 #'   list of `concentrate()`, which gives its message; a negated event counts as
-#'   one event.
+#'   one event. The decision diagram stops with an error when it passes
+#'   `getOption("tidyfault.max_nodes", 2e7)` rows. Counts are exact up to 2^53,
+#'   about 9e15.
 #'
 #' @seealso \code{\link{concentrate}} to list the cut sets.
 #' @keywords minimum cutset

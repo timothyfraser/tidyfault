@@ -29,6 +29,8 @@
 #'
 #'   The bottom-up method stops with an error when one gate would produce more than `getOption("tidyfault.max_sets", 2e7)` candidate cut sets. Set `max_order`, or raise that option if the computer has the memory.
 #'
+#'   The decision diagram stops with an error when it passes `getOption("tidyfault.max_nodes", 2e7)` rows (about 0.5 GB), and when the tree has more than `getOption("tidyfault.max_sets", 2e7)` minimal cut sets to list; its message gives their number. `count_cutsets()` counts them without listing them.
+#'
 #' @seealso \code{\link{curate}} for preparing gate data, \code{\link{mocus_rcpp}}, \code{\link{mocus_r}}, and \code{\link{mocus}} for MOCUS implementations, \code{\link{tabulate}} for analyzing and summarizing minimal cut sets
 #'
 #' @keywords minimization minimum cutset fault tree

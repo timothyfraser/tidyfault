@@ -44,6 +44,8 @@ If the top event always happens or can never happen, the result is \code{charact
 \strong{Large trees.} A big tree can have millions of minimal cut sets, and nearly all of them need many failures at once, so they add little to the risk. \code{max_order = 4} lists only those with at most four events. The bottom-up method drops larger sets at every gate, so this is also much faster, and the sets it returns are exactly the ones of that size in the full result. The MOCUS methods find every cut set first and then filter.
 
 The bottom-up method stops with an error when one gate would produce more than \code{getOption("tidyfault.max_sets", 2e7)} candidate cut sets. Set \code{max_order}, or raise that option if the computer has the memory.
+
+The decision diagram stops with an error when it passes \code{getOption("tidyfault.max_nodes", 2e7)} rows (about 0.5 GB), and when the tree has more than \code{getOption("tidyfault.max_sets", 2e7)} minimal cut sets to list; its message gives their number. \code{count_cutsets()} counts them without listing them.
 }
 \examples{
 # Load dependencies

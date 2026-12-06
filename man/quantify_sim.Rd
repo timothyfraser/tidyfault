@@ -92,6 +92,15 @@ never take percentiles of \code{top}, which is only TRUE or FALSE.
 Counting cannot see rare events: for a top-event probability of one in a
 million, two good digits need about 100 million systems. The exact
 probability, \code{binomial = FALSE}, has no such limit.
+
+Draws are evaluated in blocks of \code{getOption("tidyfault.chunk_rows",
+  1e5)} rows, so memory does not grow with \code{n}. With
+\code{binomial = TRUE}, when \code{n} times the number of basic events
+would take more than \code{getOption("tidyfault.draw_bytes", 256e6)} bytes
+as whole matrices, the draws are made one event at a time, keeping one byte
+per system and event. The results and the random state are the same either
+way. This needs R's default normal generator
+(\code{RNGkind(normal.kind = "Inversion")}).
 }
 \examples{
 library(dplyr)
