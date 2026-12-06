@@ -4,7 +4,13 @@
 \alias{quantify}
 \title{Evaluate the top event for many scenarios}
 \usage{
-quantify(f, newdata, prob = FALSE, fast = TRUE)
+quantify(
+  f,
+  newdata,
+  prob = FALSE,
+  fast = TRUE,
+  method = c("auto", "pivotal", "bdd")
+)
 }
 \arguments{
 \item{f}{(Required) Function from \code{formulate()}, with one argument per
@@ -23,6 +29,15 @@ evaluation. If \code{TRUE}, computes failure probability.}
 optimized implementations (\code{quantify_binary_fast()} or
 \code{quantify_prob_fast()}). If \code{FALSE}, uses the legacy R
 implementations (\code{quantify_binary()} or \code{quantify_prob()}).}
+
+\item{method}{(Optional) How the exact probability is found, with
+\code{prob = TRUE} and \code{fast = TRUE}. \code{"auto"} (default) uses
+pivotal decomposition and, for a very large tree, switches to a binary
+decision diagram with one message; \code{"pivotal"} never switches;
+\code{"bdd"} always uses the diagram. The answer is the same. Two options
+set the limits: \code{tidyfault.switch_splits} (default 5000, where
+\code{"auto"} switches) and \code{tidyfault.max_nodes} (default 2e7, the
+rows the diagram may hold).}
 }
 \value{
 A vector of outcomes. The type depends on \code{prob}:
@@ -104,6 +119,9 @@ f \%>\% quantify(c(0.1, 0.2, 0.05, 0.15), prob = TRUE)
 
 # Legacy mode
 f \%>\% quantify(c(0.1, 0.2, 0.05, 0.15), prob = TRUE, fast = FALSE)
+
+# Name the method for the exact probability
+f \%>\% quantify(c(0.1, 0.2, 0.05, 0.15), prob = TRUE, method = "bdd")
 
 # Probabilistic evaluation: multiple scenarios
 probs_df <- as.data.frame(replicate(4, runif(100), simplify = FALSE))

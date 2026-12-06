@@ -3,6 +3,7 @@
 S3method(plot,tidyfault_tree)
 export(calculate)
 export(concentrate)
+export(count_cutsets)
 export(curate)
 export(equate)
 export(formulate)
