@@ -26,6 +26,14 @@
 #'   single vector/list, or a data frame/matrix with one row per scenario.
 #' @param truth_table (Optional) Data frame with one column per basic event and
 #'   an \code{outcome} column. If \code{NULL}, computed via \code{calculate(f)}.
+#' @param method (Optional) How the exact probability is found. \code{"auto"}
+#'   (default) uses pivotal decomposition, and switches to a binary decision
+#'   diagram, with one message, when the tree needs more than
+#'   \code{getOption("tidyfault.switch_splits", 5000)} splits or its equation
+#'   is in compact form. \code{"pivotal"} always uses pivotal decomposition and
+#'   stops at \code{tidyfault.max_splits} splits. \code{"bdd"} always uses a
+#'   binary decision diagram, limited by \code{tidyfault.max_nodes} rows. The
+#'   answer is the same by every method.
 #'
 #' @return Numeric vector of top-event failure probabilities (length 1 for a
 #'   single scenario).
@@ -37,11 +45,15 @@
 #' # One named probability per basic event, in the order f expects
 #' probs <- stats::setNames(db_outcomes_prob$probability, db_outcomes_prob$event)
 #' quantify_prob_fast(f, probs[methods::formalArgs(f)])
+#' quantify_prob_fast(f, probs[methods::formalArgs(f)], method = "bdd")
 #'
 #' @keywords fault tree probability quantification
 #' @importFrom methods formalArgs
 #' @export
-quantify_prob_fast = function(f, newdata, truth_table = NULL) {
+quantify_prob_fast = function(f, newdata, truth_table = NULL,
+                              method = c("auto", "pivotal", "bdd")) {
+
+  method = match.arg(method)
 
   if (!exists("quantify_prob_cpp_impl", mode = "function")) {
     stop(
@@ -100,19 +112,7 @@ quantify_prob_fast = function(f, newdata, truth_table = NULL) {
   }
 
   if (is.null(truth_table)) {
-    direct = tryCatch(
-      quantify_prob_direct(f, P),
-      tidyfault_too_many_splits = function(e) {
-        if (length(fargs) > 20L)
-          stop("The tree has too many repeated basic events for the exact ",
-               "probability method: more than ",
-               getOption("tidyfault.max_splits", 2000000L),
-               " splits were needed for its ", length(fargs),
-               " basic events, and the truth table would need 2^",
-               length(fargs), " rows.", call. = FALSE)
-        NULL
-      }
-    )
+    direct = prob_by_method(f, P, method, length(fargs))
     if (!is.null(direct))
       return(if (multi) direct else direct[[1L]])
     truth_table = calculate(f)

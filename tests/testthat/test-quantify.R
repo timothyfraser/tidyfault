@@ -158,7 +158,7 @@ test_that("the split cap falls back on small trees and stops on large ones", {
   fm <- c(formals(f), alist(X = , Y = , Z = ))
   g <- eval(call("function", as.pairlist(fm), call("*", body(f), votes)))
   expect_error(
-    quantify(g, rep(0.1, 24L), prob = TRUE),
+    quantify(g, rep(0.1, 24L), prob = TRUE, method = "pivotal"),
     "too many repeated basic events"
   )
 })

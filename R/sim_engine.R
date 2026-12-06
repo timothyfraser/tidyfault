@@ -32,6 +32,7 @@ sim_engine = function(f, spec, K, u = NULL, keep_events = FALSE,
                       dimnames = list(NULL, spec$events))
   }
 
+  method = "auto"
   for (first in seq(1, cells, by = per)) {
     idx = first:min(first + per - 1, cells)
     at = ((first - 1) * n + 1):(idx[length(idx)] * n)
@@ -47,7 +48,9 @@ sim_engine = function(f, spec, K, u = NULL, keep_events = FALSE,
         p[rows] = drawn$top
         if (keep_events) failed[at[rows], ] = drawn$events
       } else {
-        p[rows] = quantify(f = f, newdata = P, prob = TRUE)
+        r = noting_switch(quantify(f = f, newdata = P, prob = TRUE, method = method))
+        p[rows] = r$value
+        if (r$switched) method = "bdd"
       }
     }
     if (!summarise) {

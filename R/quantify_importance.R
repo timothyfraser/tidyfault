@@ -153,6 +153,7 @@ importance_measures = function(f, P, cols) {
   out = rep(list(matrix(NA_real_, nrow = n, ncol = m)), length(measure_names))
   names(out) = measure_names
 
+  method = "auto"
   for (first in seq(1, n, by = per)) {
     idx = first:min(first + per - 1, n)
     b = length(idx)
@@ -161,7 +162,9 @@ importance_measures = function(f, P, cols) {
       stack[b * i + seq_len(b), cols[i]] = 1
       stack[b * (m + i) + seq_len(b), cols[i]] = 0
     }
-    pm = matrix(quantify(f = f, newdata = stack, prob = TRUE), nrow = b)
+    r = noting_switch(quantify(f = f, newdata = stack, prob = TRUE, method = method))
+    if (r$switched) method = "bdd"
+    pm = matrix(r$value, nrow = b)
     base = pm[, 1]
     p1 = pm[, 1 + seq_len(m), drop = FALSE]
     p0 = pm[, 1 + m + seq_len(m), drop = FALSE]

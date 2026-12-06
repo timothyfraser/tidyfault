@@ -17,6 +17,14 @@
 #'   optimized implementations (\code{quantify_binary_fast()} or
 #'   \code{quantify_prob_fast()}). If \code{FALSE}, uses the legacy R
 #'   implementations (\code{quantify_binary()} or \code{quantify_prob()}).
+#' @param method (Optional) How the exact probability is found, with
+#'   \code{prob = TRUE} and \code{fast = TRUE}. \code{"auto"} (default) uses
+#'   pivotal decomposition and, for a very large tree, switches to a binary
+#'   decision diagram with one message; \code{"pivotal"} never switches;
+#'   \code{"bdd"} always uses the diagram. The answer is the same. Two options
+#'   set the limits: \code{tidyfault.switch_splits} (default 5000, where
+#'   \code{"auto"} switches) and \code{tidyfault.max_nodes} (default 2e7, the
+#'   rows the diagram may hold).
 #'
 #' @return A vector of outcomes. The type depends on \code{prob}:
 #'   \itemize{
@@ -101,11 +109,15 @@
 #' # Legacy mode
 #' f %>% quantify(c(0.1, 0.2, 0.05, 0.15), prob = TRUE, fast = FALSE)
 #'
+#' # Name the method for the exact probability
+#' f %>% quantify(c(0.1, 0.2, 0.05, 0.15), prob = TRUE, method = "bdd")
+#'
 #' # Probabilistic evaluation: multiple scenarios
 #' probs_df <- as.data.frame(replicate(4, runif(100), simplify = FALSE))
 #' names(probs_df) <- formalArgs(f)
 #' f %>% quantify(probs_df, prob = TRUE)
-quantify = function(f, newdata, prob = FALSE, fast = TRUE) {
+quantify = function(f, newdata, prob = FALSE, fast = TRUE,
+                    method = c("auto", "pivotal", "bdd")) {
   
   # Capture newdata as a quosure to handle both pipes (%>% and |>)
   # The magrittr pipe evaluates . automatically, but the base pipe doesn't
@@ -169,9 +181,13 @@ quantify = function(f, newdata, prob = FALSE, fast = TRUE) {
     stop("prob must be a single TRUE/FALSE value.")
   if (!is.logical(fast) || length(fast) != 1L || is.na(fast))
     stop("fast must be a single TRUE/FALSE value.")
+  method = match.arg(method)
+  if (method != "auto" && !(prob && fast))
+    stop("`method` chooses how the exact probability is found, so it needs ",
+         "`prob = TRUE` and `fast = TRUE`.", call. = FALSE)
 
   if (prob && fast) {
-    quantify_prob_fast(f, newdata = newdata, truth_table = NULL)
+    quantify_prob_fast(f, newdata = newdata, truth_table = NULL, method = method)
   } else if (prob && !fast) {
     quantify_prob(f, newdata = newdata, truth_table = NULL)
   } else if (!prob && fast) {
