@@ -58,6 +58,27 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cutsets_dd_cpp
+SEXP cutsets_dd_cpp(IntegerVector gate_type, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, LogicalVector child_is_gate, IntegerVector order, CharacterVector names, int max_order, double max_sets, double max_nodes, bool count_only);
+RcppExport SEXP _tidyfault_cutsets_dd_cpp(SEXP gate_typeSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_is_gateSEXP, SEXP orderSEXP, SEXP namesSEXP, SEXP max_orderSEXP, SEXP max_setsSEXP, SEXP max_nodesSEXP, SEXP count_onlySEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type gate_type(gate_typeSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_flat(child_flatSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_start(child_startSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type child_end(child_endSEXP);
+    Rcpp::traits::input_parameter< LogicalVector >::type child_is_gate(child_is_gateSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type names(namesSEXP);
+    Rcpp::traits::input_parameter< int >::type max_order(max_orderSEXP);
+    Rcpp::traits::input_parameter< double >::type max_sets(max_setsSEXP);
+    Rcpp::traits::input_parameter< double >::type max_nodes(max_nodesSEXP);
+    Rcpp::traits::input_parameter< bool >::type count_only(count_onlySEXP);
+    rcpp_result_gen = Rcpp::wrap(cutsets_dd_cpp(gate_type, child_flat, child_start, child_end, child_is_gate, order, names, max_order, max_sets, max_nodes, count_only));
+    return rcpp_result_gen;
+END_RCPP
+}
 // dd_test_formula_cpp
 Rcpp::List dd_test_formula_cpp(Rcpp::IntegerVector type, Rcpp::IntegerVector k, Rcpp::IntegerVector child_start, Rcpp::IntegerVector child_end, Rcpp::IntegerVector child_kind, Rcpp::IntegerVector child_val, int n_events, double max_rows, bool collect);
 RcppExport SEXP _tidyfault_dd_test_formula_cpp(SEXP typeSEXP, SEXP kSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_kindSEXP, SEXP child_valSEXP, SEXP n_eventsSEXP, SEXP max_rowsSEXP, SEXP collectSEXP) {
@@ -138,6 +159,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidyfault_absorb_cpp_impl", (DL_FUNC) &_tidyfault_absorb_cpp_impl, 3},
     {"_tidyfault_absorb_strings_cpp", (DL_FUNC) &_tidyfault_absorb_strings_cpp, 5},
     {"_tidyfault_cutsets_bottomup_cpp", (DL_FUNC) &_tidyfault_cutsets_bottomup_cpp, 10},
+    {"_tidyfault_cutsets_dd_cpp", (DL_FUNC) &_tidyfault_cutsets_dd_cpp, 11},
     {"_tidyfault_dd_test_formula_cpp", (DL_FUNC) &_tidyfault_dd_test_formula_cpp, 9},
     {"_tidyfault_dd_test_pairs_cpp", (DL_FUNC) &_tidyfault_dd_test_pairs_cpp, 3},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},

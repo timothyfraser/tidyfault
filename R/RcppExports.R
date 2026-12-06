@@ -13,6 +13,10 @@ cutsets_bottomup_cpp <- function(gate_type, child_flat, child_start, child_end, 
     .Call(`_tidyfault_cutsets_bottomup_cpp`, gate_type, child_flat, child_start, child_end, child_is_gate, order, names, gate_names, max_order, max_sets)
 }
 
+cutsets_dd_cpp <- function(gate_type, child_flat, child_start, child_end, child_is_gate, order, names, max_order, max_sets, max_nodes, count_only) {
+    .Call(`_tidyfault_cutsets_dd_cpp`, gate_type, child_flat, child_start, child_end, child_is_gate, order, names, max_order, max_sets, max_nodes, count_only)
+}
+
 dd_test_formula_cpp <- function(type, k, child_start, child_end, child_kind, child_val, n_events, max_rows, collect) {
     .Call(`_tidyfault_dd_test_formula_cpp`, type, k, child_start, child_end, child_kind, child_val, n_events, max_rows, collect)
 }

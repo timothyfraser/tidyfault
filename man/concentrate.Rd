@@ -6,14 +6,14 @@
 \usage{
 concentrate(
   data,
-  method = c("bottomup", "mocus_rcpp", "mocus_r", "mocus_original"),
+  method = c("bottomup", "bdd", "mocus_rcpp", "mocus_r", "mocus_original"),
   max_order = NULL
 )
 }
 \arguments{
 \item{data}{(Required) data.frame containing output from \code{curate()}. Expects the gates data.frame with columns \code{gate}, \code{type}, \code{class}, and \code{items}, plus \code{k} if the tree has a voting gate.}
 
-\item{method}{(Optional) Character string specifying the algorithm. Default is \code{"bottomup"}. Supported values are \code{"bottomup"}, \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}. All four return the same cut sets in the same order.}
+\item{method}{(Optional) Character string specifying the algorithm. Default is \code{"bottomup"}. Supported values are \code{"bottomup"}, \code{"bdd"}, \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}. All five return the same cut sets in the same order.}
 
 \item{max_order}{(Optional) Whole number. Keep only the cut sets with at most this many events, negated events included. Default is \code{NULL}, which keeps them all.}
 }
@@ -27,6 +27,7 @@ This function \emph{concentrates} a fault tree into its minimal cut sets. A \emp
 The methods differ in speed, not in their result:
 \itemize{
 \item \strong{Bottom-up} (\code{method = "bottomup"}, the default): starts at the gates that hold only basic events and works up. Each gate's minimal cut sets are found once, from its children's, and reused wherever that gate appears. Use it for trees with shared gates and repeated events, which the top-down search may never finish.
+\item \strong{Decision diagram} (\code{method = "bdd"}): builds a binary decision diagram of the tree, a table that holds the top event as a chain of yes-or-no choices about each basic event, and reads the minimal cut sets from it (Rauzy, 1993). It counts them before listing them, so it can say how many there are when they are too many to list. It reads trees without NOT and XOR gates.
 \item \strong{MOCUS in C++} (\code{method = "mocus_rcpp"}): MOCUS, the Method of Obtaining Cut Sets, works from the top event down. It replaces each gate by its children until only basic events are left. This is the compiled version, \code{mocus_rcpp()}.
 \item \strong{MOCUS in R} (\code{method = "mocus_r"}): the same search in R, \code{mocus_r()}, for when compiled code is unavailable.
 \item \strong{Original MOCUS} (\code{method = "mocus_original"}): the first version of the package's search, kept for comparison.
