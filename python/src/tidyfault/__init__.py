@@ -5,6 +5,7 @@ return shapes match R. See README.md for the R | Python table."""
 from . import data
 from .calculate import calculate
 from .concentrate import concentrate
+from .count_cutsets import count_cutsets
 from .curate import curate
 from .data import load_data
 from .equate import equate
@@ -28,7 +29,7 @@ __version__ = "0.2.0"  # tracks the R package version it was ported from
 
 __all__ = [
     # R exports ported so far (same names as R)
-    "calculate", "concentrate", "curate", "equate", "formulate", "gate", "gate_and",
+    "calculate", "concentrate", "count_cutsets", "curate", "equate", "formulate", "gate", "gate_and",
     "gate_or", "gate_top", "get_gate", "mocus", "mocus_cpp", "mocus_r", "mocus_rcpp",
     "populate", "quantify", "quantify_binary", "quantify_binary_fast", "quantify_prob",
     "quantify_prob_fast", "simulate", "tabulate", "quantify_ci", "quantify_if", "quantify_when", "quantify_sim",

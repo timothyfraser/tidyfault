@@ -345,5 +345,49 @@ for (nm in c("db", "ai", "security", "it_security")) {
 }
 res$methods <- methods_rec
 
+# ---- v0.2.0: cut sets on the decision diagram, and count_cutsets() -------------
+# Every message and error is kept as text, word for word.
+catch_all <- function(expr) {
+  msg <- character()
+  value <- tryCatch(withCallingHandlers(expr, message = function(m) {
+    msg <<- c(msg, trimws(conditionMessage(m))); rlang::cnd_muffle(m) }),
+    error = function(e) structure(list(error = conditionMessage(e)), class = "caught_error"))
+  if (inherits(value, "caught_error")) list(error = value$error, messages = I(msg))
+  else list(value = I(value), messages = I(msg))
+}
+frame_rec <- function(d) list(order = I(as.integer(d$order)), n = I(num(d$n)))
+catch_frame <- function(expr) {
+  msg <- character()
+  d <- withCallingHandlers(expr, message = function(m) {
+    msg <<- c(msg, trimws(conditionMessage(m))); rlang::cnd_muffle(m) })
+  c(frame_rec(as.data.frame(d)), list(messages = I(msg)))
+}
+cut_trees <- c(
+  lapply(trees[c("minimal", "fake", "db", "ai", "security", "it_security", "breach")],
+         function(t) list(nodes = t$nodes, edges = t$edges)),
+  list(shared = shared_tree),
+  lapply(gate_trees, function(t) list(nodes = t$nodes, edges = t$edges)))
+cutsets_rec <- list()
+for (nm in names(cut_trees)) {
+  t <- cut_trees[[nm]]
+  g <- curate(t$nodes, t$edges)
+  rec <- list(
+    nodes = list(id = t$nodes$id, event = as.character(t$nodes$event), type = as.character(t$nodes$type),
+                 k = if ("k" %in% names(t$nodes)) t$nodes$k else rep(NA_real_, nrow(t$nodes))),
+    edges = list(from = t$edges$from, to = t$edges$to),
+    bdd = catch_all(concentrate(g, method = "bdd")),
+    auto = catch_all(concentrate(g)),
+    auto_switch0 = catch_all(with_opts(list(tidyfault.switch_sets = 0), concentrate(g))),
+    count = catch_frame(count_cutsets(g)))
+  for (m in 1:3) rec[[paste0("bdd_max_order_", m)]] <- catch_all(concentrate(g, method = "bdd", max_order = m))
+  cutsets_rec[[nm]] <- rec
+}
+sgc <- curate(shared_tree$nodes, shared_tree$edges)
+res$cutsets <- list(
+  trees = cutsets_rec,
+  shared_too_many = catch_all(with_opts(list(tidyfault.max_sets = 3), concentrate(sgc, method = "bdd"))),
+  shared_too_many_count = catch_frame(with_opts(list(tidyfault.max_sets = 3), count_cutsets(sgc))),
+  shared_max_nodes = catch_all(with_opts(list(tidyfault.max_nodes = 2), concentrate(sgc, method = "bdd"))))
+
 writeLines(toJSON(res, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null"), out, useBytes = TRUE)
 cat("wrote", out, "\n")

@@ -139,3 +139,106 @@ def test_max_order_matches_r(m):
     rec = GATE_TREES[REF["max_order_tree"]]
     g = tf.curate(*tree(rec))
     assert tf.concentrate(g, max_order=m) == listed(REF["max_order"][f"max_order_{m}"])
+
+
+# ---- cut sets on the decision diagram, and count_cutsets() ----------------------
+CUT = REF["cutsets"]
+CUT_TREES = CUT["trees"]
+
+
+def _caught(fn):
+    import warnings
+    from tidyfault.normal_form import TidyfaultMessage
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        try:
+            value, error = fn(), None
+        except ValueError as e:
+            value, error = None, str(e)
+    return value, error, [str(x.message).strip() for x in w if issubclass(x.category, TidyfaultMessage)]
+
+
+def _cut_gates(rec):
+    nodes, edges = tree(rec)
+    return tf.curate(nodes, edges)
+
+
+def _same_outcome(got, want):
+    value, error, msgs = got
+    assert msgs == listed(want["messages"])
+    if "error" in want:
+        assert error == want["error"]
+    else:
+        assert error is None
+        assert value == listed(want["value"]) if want["value"] != [] else value == []
+
+
+@pytest.mark.parametrize("name", list(CUT_TREES))
+def test_cutsets_methods_match_r(name):
+    rec = CUT_TREES[name]
+    g = _cut_gates(rec)
+    _same_outcome(_caught(lambda: tf.concentrate(g, method="bdd")), rec["bdd"])
+    _same_outcome(_caught(lambda: tf.concentrate(g)), rec["auto"])
+    for m in (1, 2, 3):
+        _same_outcome(_caught(lambda: tf.concentrate(g, method="bdd", max_order=m)), rec[f"bdd_max_order_{m}"])
+
+
+@pytest.mark.parametrize("name", list(CUT_TREES))
+def test_auto_switch_message_matches_r(name):
+    from tidyfault._options import options
+    rec = CUT_TREES[name]
+    g = _cut_gates(rec)
+    old = options["switch_sets"]
+    options["switch_sets"] = 0
+    try:
+        _same_outcome(_caught(lambda: tf.concentrate(g)), rec["auto_switch0"])
+    finally:
+        options["switch_sets"] = old
+
+
+def _count_equal(got, want):
+    value, error, msgs = got
+    assert error is None
+    assert msgs == listed(want["messages"])
+    assert list(value.columns) == ["order", "n"]
+    assert str(value["order"].dtype) == "int64" and str(value["n"].dtype) == "float64"
+    assert value["order"].tolist() == [int(x) for x in listed(want["order"]) if x is not None]
+    assert value["n"].tolist() == [float(x) for x in listed(want["n"]) if x is not None]
+
+
+@pytest.mark.parametrize("name", list(CUT_TREES))
+def test_count_cutsets_matches_r(name):
+    rec = CUT_TREES[name]
+    g = _cut_gates(rec)
+    _count_equal(_caught(lambda: tf.count_cutsets(g)), rec["count"])
+
+
+def test_count_cutsets_equals_the_list_sizes():
+    for name, rec in CUT_TREES.items():
+        g = _cut_gates(rec)
+        value, error, msgs = _caught(lambda: tf.concentrate(g, method="bdd"))
+        if error is None and value:
+            sizes = pd.Series([c.count("*") + 1 for c in value]).value_counts().sort_index()
+            out = tf.count_cutsets(g)
+            assert out["order"].tolist() == sizes.index.tolist()
+            assert out["n"].tolist() == sizes.tolist()
+
+
+def test_too_many_sets_and_nodes_texts_match_r():
+    from tidyfault._options import options
+    g = _cut_gates(CUT_TREES["shared"])
+    old = options["max_sets"]
+    options["max_sets"] = 3
+    try:
+        _same_outcome(_caught(lambda: tf.concentrate(g, method="bdd")), CUT["shared_too_many"])
+        _count_equal(_caught(lambda: tf.count_cutsets(g)), CUT["shared_too_many_count"])
+    finally:
+        options["max_sets"] = old
+    old = options["max_nodes"]
+    options["max_nodes"] = 2
+    try:
+        _, error, _ = _caught(lambda: tf.concentrate(g, method="bdd"))
+    finally:
+        options["max_nodes"] = old
+    # R names its own option, Python names its own: the rest is word for word
+    assert error.split(" Raise ")[0] == CUT["shared_max_nodes"]["error"].split(" Raise ")[0]

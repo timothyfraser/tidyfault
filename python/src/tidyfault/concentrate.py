@@ -10,8 +10,11 @@ import warnings
 
 from .formulate import r_sort
 from .normal_form import TidyfaultMessage, as_and_or, drop_contradictions
-from .cutsets_bottomup import cutsets_bottomup
-from .mocus import METHODS, _mocus
+from .cutsets_bottomup import TooManySets, cutsets_bottomup, cutsets_dd
+from .mocus import _mocus
+from ._options import options
+
+METHODS = ("auto", "bottomup", "bdd", "mocus_rcpp", "mocus_r", "mocus_original")
 
 
 def _minimal(cutsets):
@@ -67,11 +70,30 @@ def _inform_constant(constant):
                   TidyfaultMessage, stacklevel=3)
 
 
-def concentrate(data, method="bottomup", max_order=None):
+def _auto(data, max_order):
+    """Bottom-up, then the decision diagram when one gate passes the budget."""
+    if data.attrs.get("coherent") is False:
+        return cutsets_bottomup(data, max_order)
+    budget = min(options["switch_sets"], options["max_sets"])
+    try:
+        return cutsets_bottomup(data, max_order, max_sets=budget)
+    except TooManySets:
+        warnings.warn(
+            f"This tree is too large for the default method (a gate passed {budget:,.0f} "
+            "candidate cut sets), so the minimal cut sets were found with a binary "
+            "decision diagram. The list is the same. Choose with `method`.",
+            TidyfaultMessage, stacklevel=4)
+        return cutsets_dd(data, max_order)
+
+
+def concentrate(data, method="auto", max_order=None):
     """Minimal cut sets of the tree in ``data`` (the output of curate()).
 
-    ``method`` is "bottomup" (default), "mocus_rcpp", "mocus_r" or "mocus_original";
-    all four return the same list. ``max_order`` keeps only cut sets with at most
+    ``method`` is "auto" (default), "bottomup", "bdd", "mocus_rcpp", "mocus_r" or
+    "mocus_original"; all return the same list. "auto" runs the bottom-up search and,
+    when a gate passes ``options["switch_sets"]`` candidate cut sets, says so in one
+    message and uses a decision diagram ("bdd") instead; trees with NOT or XOR gates
+    stay on the bottom-up search, and "bdd" reads trees without them. ``max_order`` keeps only cut sets with at most
     that many events. Returns strings with events joined by ``*``, fewer events
     first, then by the events' positions in the sorted event list.
     """
@@ -87,8 +109,15 @@ def concentrate(data, method="bottomup", max_order=None):
     if constant is not None:
         _inform_constant(constant)
         return []
-    if method == "bottomup":
+    if method == "auto":
+        out = _auto(data, max_order)
+    elif method == "bottomup":
         out = cutsets_bottomup(data, max_order)
+    elif method == "bdd":
+        if data.attrs.get("coherent") is False:
+            raise ValueError('concentrate(method = "bdd") reads trees without NOT or XOR gates. '
+                             'Use method = "auto" or "bottomup".')
+        out = cutsets_dd(data, max_order)
     else:
         cutsets = _mocus(data)
         names = r_sort(list(dict.fromkeys(e for cs in cutsets for e in cs)))

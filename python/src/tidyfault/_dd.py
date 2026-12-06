@@ -30,8 +30,9 @@ class NotAFormula(Exception):
 
 
 class Table:
-    def __init__(self, max_rows):
+    def __init__(self, max_rows, zero_suppressed=False):
         self.max_rows = max_rows
+        self.zdd = zero_suppressed  # a row whose hi branch is empty is its lo branch
         self.lev, self.lo, self.hi = [TERMINAL, TERMINAL], [0, 1], [0, 1]
         self.unique, self.cache = {}, {}
 
@@ -39,7 +40,7 @@ class Table:
         return len(self.lev)
 
     def mk(self, v, lo, hi):
-        if lo == hi:
+        if (hi == 0) if self.zdd else (lo == hi):
             return lo
         key = (v, lo, hi)
         hit = self.unique.get(key)
@@ -320,3 +321,148 @@ def prob_table(f, fargs, P, max_nodes):
     finally:
         sys.setrecursionlimit(limit)
     return prob(table, root, event_at, P)
+
+
+# Minimal sets. A monotone function f = x f1 + f0 has the minimal sets of f0,
+# and x with each minimal set of f1 that holds no set of f0 (a row of ``Z``:
+# lo leaves the event out, hi puts it in; 0 is no set, 1 is the empty set).
+
+class Minimal:
+    def __init__(self, B, Z):
+        self.B, self.Z, self.memo, self.cache = B, Z, {}, {}
+
+    def has_empty(self, g):
+        while g > 1:
+            g = self.Z.lo[g]
+        return g == 1
+
+    def without(self, F, G):
+        """The sets of F that hold no set of G."""
+        if F == 0 or G == 1:
+            return 0
+        if G == 0:
+            return F
+        if F == 1:
+            return 0 if self.has_empty(G) else 1
+        if F == G:
+            return 0
+        key = (F, G)
+        hit = self.cache.get(key)
+        if hit is not None:
+            return hit
+        Z = self.Z
+        x, y = Z.lev[F], Z.lev[G]
+        if x < y:
+            lo = self.without(Z.lo[F], G)
+            r = Z.mk(x, lo, self.without(Z.hi[F], G))
+        elif x > y:
+            r = self.without(F, Z.lo[G])
+        else:
+            lo = self.without(Z.lo[F], Z.lo[G])
+            r = Z.mk(x, lo, self.without(self.without(Z.hi[F], Z.hi[G]), Z.lo[G]))
+        if len(self.cache) >= MAX_CACHE:
+            self.cache.clear()
+        self.cache[key] = r
+        return r
+
+    def minimal(self, f):
+        if f < 2:
+            return f
+        hit = self.memo.get(f)
+        if hit is not None:
+            return hit
+        B = self.B
+        low = self.minimal(B.lo[f])
+        high = self.without(self.minimal(B.hi[f]), low)
+        r = self.memo[f] = self.Z.mk(B.lev[f], low, high)
+        return r
+
+
+def cutset_levels(table, order, kids):
+    """Event levels: events as first met walking down from the top gate, inputs
+    with fewer events beneath first. ``kids[g]`` are gate g's children (no
+    repeats); ``table`` holds the gates. Returns the event at each level."""
+    beneath = {}
+    for g in order:
+        beneath[g] = sum(beneath[c] if c in table else 1 for c in kids[g])
+    top = order[-1]
+    event_at, seen, stack = [], {top}, [top]
+    while stack:
+        g = stack.pop()
+        ordered = sorted(kids[g], key=lambda c: beneath[c] if c in table else 1)
+        for c in ordered:
+            if c not in table and c not in event_at:
+                event_at.append(c)
+        stack.extend(c for c in reversed(ordered) if c in table and not (c in seen or seen.add(c)))
+    return event_at
+
+
+def cutset_sets(table, order, kids, max_nodes):
+    """The minimal cut sets of an AND/OR gate table as a family of sets.
+    Returns ``(Z, root, event_at)``; raises TooManyNodes."""
+    limit = int(max(3, min(max_nodes, 2 ** 62)))
+    event_at = cutset_levels(table, order, kids)
+    level = {e: i for i, e in enumerate(event_at)}
+    B = Table(limit)
+    uses = dict.fromkeys(order, 0)
+    for g in order:
+        for c in kids[g]:
+            if c in uses:
+                uses[c] += 1
+    root, done, top = {}, [], order[-1]
+    for g in order:
+        f = 0 if table[g][0] == "or" else 1
+        join = B.lor if table[g][0] == "or" else B.land
+        for c in kids[g]:
+            f = join(f, root[c] if c in table else B.event(level[c]))
+        root[g] = f
+        if g == top:
+            break
+        for c in kids[g]:
+            if c in uses:
+                uses[c] -= 1
+        done.append(g)
+        if len(B) * 2 >= limit:
+            held = [h for h in done if uses[h] > 0]
+            for h, new in zip(held, B.collect([root[h] for h in held])):
+                root[h] = new
+    Z = Table(limit, True)
+    return Z, Minimal(B, Z).minimal(root[top]), event_at
+
+
+def count_by_size(Z, top, cap):
+    """Counts of the sets of each size (a float array), up to size ``cap``, and
+    the smallest set of every row."""
+    ids = Z.live([top])
+    n_of = {0: np.zeros(0), 1: np.ones(1)}
+    least = {0: sys.maxsize, 1: 0}
+    for r in ids:
+        lo, hi = n_of[Z.lo[r]], n_of[Z.hi[r]]
+        v = np.zeros(min(cap + 1, max(len(lo), len(hi) + 1)))
+        k = min(len(lo), len(v))
+        v[:k] += lo[:k]
+        k = min(len(hi), len(v) - 1)
+        if k > 0:
+            v[1:k + 1] += hi[:k]
+        n_of[r] = v
+        h = least[Z.hi[r]]
+        least[r] = min(least[Z.lo[r]], sys.maxsize if h == sys.maxsize else h + 1)
+    return n_of[top], least
+
+
+def list_sets(Z, top, least, cap):
+    """Each set of at most ``cap`` events as a tuple of levels."""
+    out, todo = [], []
+    if least[top] <= cap:
+        todo.append((top, ()))
+    while todo:
+        r, path = todo.pop()
+        if r == 1:
+            out.append(path)
+            continue
+        p = len(path)
+        if least[Z.lo[r]] <= cap - p:
+            todo.append((Z.lo[r], path))
+        if least[Z.hi[r]] <= cap - p - 1:
+            todo.append((Z.hi[r], path + (Z.lev[r],)))
+    return out
