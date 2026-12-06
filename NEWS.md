@@ -14,7 +14,7 @@
 
 * `concentrate()` gains `max_order`, which lists only the cut sets with at most that many events. Large trees can have millions of cut sets, nearly all of which need many failures at once.
 
-* `concentrate()` has a new default method, `"bottomup"`. It returns the same cut sets in the same order and finishes on trees with shared gates and repeated events where the older methods could not. It also returns large results much faster: 100,000 cut sets take a fraction of a second.
+* `concentrate()` has a new method, `"bottomup"`, the first one tried by default. It returns the same cut sets in the same order and finishes on trees with shared gates and repeated events where the older methods could not. It also returns large results much faster: 100,000 cut sets take a fraction of a second.
 
 * `concentrate()` works on trees with NOT and XOR gates. A cut set can then hold a negated event, written `!A`, and a message says that a shorter list may exist.
 
@@ -32,6 +32,24 @@
 
 * `quantify_sim()` is new. It returns the simulated draws behind `quantify_ci()`. With `binomial = TRUE` it simulates systems in which each basic event has failed by each time or has not, so failures can be counted.
 
+## Large trees
+
+* tidyfault now moves to a large-tree method by itself when a tree is too large for the default one, and says so in one message (class `tidyfault_switch`, silenced like any message). It counts work, never seconds: terms of the equation, splits of the probability, candidate cut sets. A method you name is never replaced, and the answer does not depend on the method. The new limits are the options `tidyfault.switch_splits`, `tidyfault.switch_sets`, `tidyfault.max_nodes` and `tidyfault.draw_bytes`; the README and the core workflow vignette have a section "Large trees". On the 43 benchmark trees of the Aralia set, with a 60-second limit per tree, the exact probability is found on 41 and equals SCRAM's on every one.
+
+* `concentrate()` gains `method = "auto"` as its default: it runs the bottom-up search and, when a gate passes `tidyfault.switch_sets` (default 100,000) candidate cut sets, says so and finds the same cut sets with a binary decision diagram (a compact graph of the tree's logic with one yes/no question per basic event). `method = "bottomup"` is unchanged apart from a classed error.
+
+* `concentrate()` gains `method = "bdd"`, which finds the minimal cut sets from a binary decision diagram of the tree and says how many there are when they are too many to list (`tidyfault.max_sets`, `tidyfault.max_nodes`).
+
+* `count_cutsets()` counts the minimal cut sets of a tree by size without listing them, as a tibble with columns `order` and `n`, so trees with billions of cut sets can be summarised in a fraction of a second.
+
+* `equate()` gains `form = c("auto", "full", "compact")`: above `tidyfault.max_terms` it now writes each repeated part once under its gate's name (a named character vector) instead of stopping, and `formulate()` reads that form; a tree with nothing used twice always gives the full string.
+
+* `quantify()` and `quantify_prob_fast()` get `method = c("auto", "pivotal", "bdd")`: `"auto"` keeps pivotal decomposition and, for a very large tree or a compact equation, switches to a binary decision diagram with one message (`tidyfault.switch_splits`, `tidyfault.max_nodes`). They also read formulas written as a block of named parts (`{ G3 <- (C * D); ((G3 + A) * (G3 + B)) }`).
+
+* `quantify_binary_fast()` evaluates the functions from `formulate()` with `TRUE`/`FALSE`, so large trees no longer give `NA` from integer overflow.
+
+* `quantify_sim(binomial = TRUE)` with a very large number of systems times events (`tidyfault.draw_bytes`, default 256 MB) draws one event at a time and keeps one byte per system and event, giving the same results and random state with far less memory.
+
 ## Other changes
 
 * `curate()` stops when an edge points to an `id` that is not in `nodes`, or when a gate has no inputs, instead of dropping the input silently.
@@ -44,7 +62,7 @@
 
 * `tabulate()` takes the same methods as `concentrate()`.
 
-* The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`.
+* The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`. Its `quantify_sim()` and `quantify_ci()` draw and evaluate simulations in blocks of rows, so one million simulated systems on a 122-event tree need about 240 MB, not 2.3 GB, with identical results for every seed.
 
 # tidyfault 0.1.0
 

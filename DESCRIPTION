@@ -14,7 +14,8 @@ Description: Fault tree analysis with tidy data. Represent a fault tree as two
     AND, OR, NOT, XOR and voting gates and house events. Derive the Boolean
     equation of the top event, compute its exact probability, and find minimal
     cut sets bottom-up in C++ through 'Rcpp' or with the Method of Obtaining Cut
-    Sets (MOCUS) of Fussell and Vesely (1972). Evaluate thousands of binary or
+    Sets (MOCUS) of Fussell and Vesely (1972). A very large tree moves, with
+    a message, to a binary decision diagram. Evaluate thousands of binary or
     probabilistic scenarios in one vectorized call, give each basic event its
     own life distribution, put uncertainty intervals around the top-event
     probability, follow it over time, and rank which component matters most.
