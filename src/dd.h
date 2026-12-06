@@ -70,6 +70,7 @@ class Table {
   // The row (level, lo, hi), made once.
   int mk(int v, int l, int h) {
     if (zs ? h == 0 : l == h) return l;
+    tick();
     size_t at = key3(v, l, h) & (slot.size() - 1);
     for (; slot[at] >= 0; at = (at + 1) & (slot.size() - 1)) {
       const int n = slot[at];
@@ -99,7 +100,6 @@ class Table {
     if (g == 1 && h == 0) return f;
     const size_t at = key3(f, g, h) & (cf.size() - 1);
     if (cf[at] == f && cg[at] == g && ch[at] == h) return cr[at];
-    if ((++ticks & 0xFFFF) == 0) Rcpp::checkUserInterrupt();
     const int v = std::min(lev[f], std::min(lev[g], lev[h]));
     const int l = ite(lev[f] == v ? lo_[f] : f, lev[g] == v ? lo_[g] : g,
                       lev[h] == v ? lo_[h] : h);
@@ -151,6 +151,7 @@ class Table {
     to[1] = 1;
     size_t m = 2;
     for (size_t n = 2; n < size(); n++) {
+      if ((n & 0xFFFFF) == 0) Rcpp::checkUserInterrupt();
       if (!seen[n]) continue;
       to[n] = (int)m;
       lev[m] = lev[n];
@@ -181,6 +182,12 @@ class Table {
   std::vector<int> lev, lo_, hi_, slot;
   std::vector<int> cf, cg, ch, cr;
 
+  // A user interrupt (Esc, a time limit) is checked every 65,536 calls of
+  // mk() that may make a row; every ite() that misses its cache ends in one.
+  void tick() {
+    if ((++ticks & 0xFFFF) == 0) Rcpp::checkUserInterrupt();
+  }
+
   void reset_cache(size_t n) {
     cf.assign(n, -1);
     cg.assign(n, -1);
@@ -191,6 +198,7 @@ class Table {
   void rehash(size_t n) {
     slot.assign(n, -1);
     for (size_t r = 2; r < size(); r++) {
+      if ((r & 0xFFFFF) == 0) Rcpp::checkUserInterrupt();
       size_t at = key3(lev[r], lo_[r], hi_[r]) & (n - 1);
       while (slot[at] >= 0) at = (at + 1) & (n - 1);
       slot[at] = (int)r;
@@ -200,7 +208,8 @@ class Table {
   void mark(const std::vector<int>& roots, std::vector<char>& seen) const {
     seen.assign(size(), 0);
     std::vector<int> st(roots.begin(), roots.end());
-    while (!st.empty()) {
+    for (size_t step = 1; !st.empty(); step++) {
+      if ((step & 0xFFFFF) == 0) Rcpp::checkUserInterrupt();
       const int x = st.back();
       st.pop_back();
       if (x < 2 || seen[x]) continue;
