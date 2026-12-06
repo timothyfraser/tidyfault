@@ -82,6 +82,7 @@ reference:
       - formulate
       - calculate
       - concentrate
+      - count_cutsets
       - tabulate
       - mocus
       - mocus_r
