@@ -128,8 +128,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // prob_direct_cpp_impl
-Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events, Rcpp::NumericMatrix P, double max_splits);
-RcppExport SEXP _tidyfault_prob_direct_cpp_impl(SEXP formulaSEXP, SEXP eventsSEXP, SEXP PSEXP, SEXP max_splitsSEXP) {
+Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events, Rcpp::NumericMatrix P, double max_splits, std::string engine, double max_nodes);
+RcppExport SEXP _tidyfault_prob_direct_cpp_impl(SEXP formulaSEXP, SEXP eventsSEXP, SEXP PSEXP, SEXP max_splitsSEXP, SEXP engineSEXP, SEXP max_nodesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -137,7 +137,9 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::CharacterVector >::type events(eventsSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type P(PSEXP);
     Rcpp::traits::input_parameter< double >::type max_splits(max_splitsSEXP);
-    rcpp_result_gen = Rcpp::wrap(prob_direct_cpp_impl(formula, events, P, max_splits));
+    Rcpp::traits::input_parameter< std::string >::type engine(engineSEXP);
+    Rcpp::traits::input_parameter< double >::type max_nodes(max_nodesSEXP);
+    rcpp_result_gen = Rcpp::wrap(prob_direct_cpp_impl(formula, events, P, max_splits, engine, max_nodes));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -163,7 +165,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidyfault_dd_test_formula_cpp", (DL_FUNC) &_tidyfault_dd_test_formula_cpp, 9},
     {"_tidyfault_dd_test_pairs_cpp", (DL_FUNC) &_tidyfault_dd_test_pairs_cpp, 3},
     {"_tidyfault_mocus_cpp_impl", (DL_FUNC) &_tidyfault_mocus_cpp_impl, 6},
-    {"_tidyfault_prob_direct_cpp_impl", (DL_FUNC) &_tidyfault_prob_direct_cpp_impl, 4},
+    {"_tidyfault_prob_direct_cpp_impl", (DL_FUNC) &_tidyfault_prob_direct_cpp_impl, 6},
     {"_tidyfault_quantify_prob_cpp_impl", (DL_FUNC) &_tidyfault_quantify_prob_cpp_impl, 3},
     {NULL, NULL, 0}
 };
