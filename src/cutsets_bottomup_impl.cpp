@@ -191,7 +191,7 @@ struct Engine {
 // under the top event. A child is a gate row or an event, both 0-based; events
 // are numbered in the order their names sort. `names` are the event names.
 // [[Rcpp::export]]
-CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat,
+SEXP cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat,
                                      IntegerVector child_start, IntegerVector child_end,
                                      LogicalVector child_is_gate, IntegerVector order,
                                      CharacterVector names, CharacterVector gate_names,
@@ -236,9 +236,8 @@ CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector chil
         fam[g] = std::move(f);
       }
     } catch (TooManySets&) {
-      stop("Gate %s produced more than %.0f candidate cut sets. Use `max_order` "
-           "to keep only cut sets up to a given size.",
-           as<std::string>(gate_names[g]), (double)eng.max_sets);
+      return List::create(_["status"] = "too many sets", _["gate"] = as<std::string>(gate_names[g]),
+                          _["limit"] = (double)eng.max_sets);
     }
     for (int c = child_start[g]; c < child_end[g]; c++) {
       if (child_is_gate[c] && --uses[child_flat[c]] == 0) {
@@ -251,5 +250,5 @@ CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector chil
   std::vector<int> kept(top.n()), rank(n_events);
   std::iota(kept.begin(), kept.end(), 0);
   std::iota(rank.begin(), rank.end(), 0);
-  return kept_to_strings(top, kept, rank, names);
+  return wrap(kept_to_strings(top, kept, rank, names));
 }

@@ -60,7 +60,7 @@ test_that("a gate with too many candidate sets stops and names max_order", {
   on.exit(options(old), add = TRUE)
   tree <- and_of_ors_tree(5L, 4L)
   gates <- curate(tree$nodes, tree$edges)
-  expect_error(concentrate(gates), "Gate G0 produced more than 100 .*max_order")
+  expect_error(concentrate(gates, "bottomup"), "Gate G0 produced more than 100 .*max_order")
   expect_identical(concentrate(gates, max_order = 3), character(0))
 })
 

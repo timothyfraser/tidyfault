@@ -1,9 +1,9 @@
 # Minimal cut sets from the basic events up, for AND/OR gate tables from
 # curate(). The R side numbers gates and events and orders the gates children
 # first; the compiled side does the rest and returns the pasted cut sets.
-cutsets_bottomup = function(data, max_order = NULL) {
+cutsets_bottomup = function(data, max_order = NULL, max_sets = getOption("tidyfault.max_sets", 2e7)) {
   a = cutset_arrays(data, method = "bottomup")
-  cutsets_bottomup_cpp(
+  out = cutsets_bottomup_cpp(
     gate_type = a$gate_type,
     child_flat = a$child_flat,
     child_start = a$child_start,
@@ -13,8 +13,16 @@ cutsets_bottomup = function(data, max_order = NULL) {
     names = a$names,
     gate_names = a$gate_names,
     max_order = if (is.null(max_order)) 0L else as.integer(max_order),
-    max_sets = getOption("tidyfault.max_sets", 2e7)
+    max_sets = max_sets
   )
+  if (is.list(out)) {
+    rlang::abort(
+      sprintf(paste0("Gate %s produced more than %.0f candidate cut sets. ",
+                     "Use `max_order` to keep only cut sets up to a given size."),
+              out$gate, out$limit),
+      class = "tidyfault_too_many_sets", call = NULL)
+  }
+  out
 }
 
 # The gate table as 0-based arrays for the compiled engines: gate types
