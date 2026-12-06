@@ -19,22 +19,42 @@
 # formula into a list of arithmetic steps and runs them on whole columns, so
 # one pass handles every scenario row.
 #
+# With engine = "table" the formula is instead built into a binary decision
+# diagram (src/dd.h), a table of rows (event, lo, hi) in which each sub-formula
+# is stored once; each row is one split, so the work grows with the rows, not
+# with the splits.
+#
 # Returns NULL when the body of `f` is not such a formula; the caller then
 # uses the truth table. Signals a condition of class
-# "tidyfault_too_many_splits" when more than `max_splits` splits are needed.
+# "tidyfault_too_many_splits" when more than `max_splits` splits are needed,
+# and one of class "tidyfault_too_many_nodes" when the diagram passes
+# `max_nodes` rows.
 quantify_prob_direct = function(f, P,
-                                max_splits = getOption("tidyfault.max_splits", 2000000L)) {
+                                max_splits = getOption("tidyfault.max_splits", 2000000L),
+                                engine = c("split", "table"),
+                                max_nodes = getOption("tidyfault.max_nodes", 2e7)) {
+  engine = if (missing(engine)) "split" else match.arg(engine)
   if (!(is.matrix(P) && is.double(P))) {
     P = as.matrix(P)
     P = matrix(as.numeric(P), nrow = nrow(P), ncol = ncol(P))
   }
   # A tree with house events only has no arguments: formalArgs() is then NULL
-  res = prob_direct_cpp_impl(body(f), as.character(formalArgs(f)), P, max_splits)
+  res = prob_direct_cpp_impl(body(f), as.character(formalArgs(f)), P, max_splits,
+                             engine, max_nodes)
   if (res$status == "not a formula") return(NULL)
   if (res$status == "too many splits")
     stop(structure(
       class = c("tidyfault_too_many_splits", "error", "condition"),
       list(message = "too many splits", call = NULL)
+    ))
+  if (res$status == "too many nodes")
+    stop(structure(
+      class = c("tidyfault_too_many_nodes", "error", "condition"),
+      list(message = paste0(
+        "The decision diagram of this tree passed ",
+        format(max_nodes, big.mark = ",", scientific = FALSE),
+        " rows. Raise the limit with options(tidyfault.max_nodes = ...)."
+      ), call = NULL)
     ))
   out = res$prob
   # A missing probability makes the whole row missing, as with the truth

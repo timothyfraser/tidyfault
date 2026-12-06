@@ -16,11 +16,14 @@
 
 #include <Rcpp.h>
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "dd.h"
 
 namespace {
 
@@ -434,6 +437,130 @@ class Splitter {
   }
 };
 
+// Solves one formula through its binary decision diagram: each row of the
+// diagram becomes one SPLIT step on its event. Events are ordered by a
+// depth-first walk that takes the inputs with fewer events first.
+class TableSolver {
+ public:
+  TableSolver(Formula& F, const Ids& slots, Steps& steps, double max_nodes, int& nodes)
+    : F(F), slots(slots), steps(steps), nodes(nodes),
+      max_rows(max_nodes >= INT_MAX ? INT_MAX : max_nodes < 2 ? 2 : static_cast<size_t>(max_nodes)) {}
+
+  int solve(int root) {
+    order(root);
+    tfdd::Table T(max_rows);
+    const int top = build(T, root);
+    const Ids ids = T.live(Ids(1, top));
+    nodes += static_cast<int>(ids.size());
+    Ids slot(T.size(), -1);
+    slot[0] = steps.constant(0);
+    slot[1] = steps.constant(1);
+    for (int id : ids)
+      slot[id] = steps.add(SPLIT, Ids{slots[event_at[T.level(id)]], slot[T.hi(id)], slot[T.lo(id)]});
+    return slot[top];
+  }
+
+ private:
+  Formula& F;
+  const Ids& slots;
+  Steps& steps;
+  int& nodes;
+  size_t max_rows;
+  Ids level_of, event_at, count;
+
+  int n_below(int n) {
+    if (count[n] < 0) {
+      int c = 0;
+      for (int w = 0; w < F.n_words(); ++w) c += __builtin_popcountll(F.events(n)[w]);
+      count[n] = c;
+    }
+    return count[n];
+  }
+
+  void order(int root) {
+    level_of.assign(slots.size(), -1);
+    event_at.clear();
+    count.assign(F.size(), -1);
+    std::vector<char> seen(F.size(), 0);
+    Ids stack(1, root);
+    while (!stack.empty()) {
+      const int n = stack.back();
+      stack.pop_back();
+      if (seen[n]) continue;
+      seen[n] = 1;
+      if (F.op(n) == CONSTANT) continue;
+      if (F.op(n) == EVENT) {
+        const int e = *F.begin(n);
+        if (level_of[e] < 0) { level_of[e] = static_cast<int>(event_at.size()); event_at.push_back(e); }
+        continue;
+      }
+      Ids k = F.kids(n);
+      std::stable_sort(k.begin(), k.end(), [&](int a, int b) { return n_below(a) < n_below(b); });
+      for (auto it = k.rbegin(); it != k.rend(); ++it) if (!seen[*it]) stack.push_back(*it);
+    }
+  }
+
+  int build(tfdd::Table& T, int root) {
+    Ids memo(F.size(), -1), uses = count_uses(root);
+    size_t next_collect = max_rows / 2;
+    std::vector<std::pair<int, bool> > stack(1, std::make_pair(root, false));
+    while (!stack.empty()) {
+      const int n = stack.back().first;
+      const bool ready = stack.back().second;
+      stack.pop_back();
+      if (memo[n] >= 0) continue;
+      const Op o = F.op(n);
+      if (o == CONSTANT) { memo[n] = n; continue; }
+      if (o == EVENT) { memo[n] = T.event(level_of[*F.begin(n)]); continue; }
+      if (!ready) {
+        stack.push_back(std::make_pair(n, true));
+        for (const int* k = F.begin(n); k != F.end(n); ++k)
+          if (memo[*k] < 0) stack.push_back(std::make_pair(*k, false));
+        continue;
+      }
+      Ids in;
+      for (const int* k = F.begin(n); k != F.end(n); ++k) in.push_back(memo[*k]);
+      int r = in[0];
+      if (o == NOT) r = T.lnot(r);
+      else if (o == VOTE) r = T.at_least(F.need(n), in);
+      else for (size_t i = 1; i < in.size(); ++i)
+        r = o == AND ? T.land(r, in[i]) : o == OR ? T.lor(r, in[i]) : T.lxor(r, in[i]);
+      memo[n] = r;
+      for (const int* k = F.begin(n); k != F.end(n); ++k)
+        if (--uses[*k] == 0) memo[*k] = -1;
+      if (T.size() >= next_collect) {
+        Ids keep, roots;
+        for (int m = 0; m < F.size(); ++m)
+          if (memo[m] >= 0) { keep.push_back(m); roots.push_back(memo[m]); }
+        T.collect_if_half_full(roots);
+        for (size_t i = 0; i < keep.size(); ++i) memo[keep[i]] = roots[i];
+        // Collect again only once the table has grown halfway to the limit.
+        next_collect = T.size() + (max_rows - T.size()) / 2;
+      }
+    }
+    return memo[root];
+  }
+
+  // How many gates use each node under root; the root itself counts once more.
+  Ids count_uses(int root) {
+    Ids uses(F.size(), 0);
+    std::vector<char> seen(F.size(), 0);
+    Ids stack(1, root);
+    seen[root] = 1;
+    while (!stack.empty()) {
+      const int n = stack.back();
+      stack.pop_back();
+      if (F.op(n) == CONSTANT || F.op(n) == EVENT) continue;
+      for (const int* k = F.begin(n); k != F.end(n); ++k) {
+        ++uses[*k];
+        if (!seen[*k]) { seen[*k] = 1; stack.push_back(*k); }
+      }
+    }
+    ++uses[root];
+    return uses;
+  }
+};
+
 // A depth-first walk of the distinct nodes under `root`.
 class Walk {
  public:
@@ -507,8 +634,10 @@ class Solver {
  public:
   Steps steps;
   int splits;
-  Solver(int n_events, double max_splits)
-    : steps(n_events), splits(0), max_splits(max_splits) {}
+  int nodes;
+  Solver(int n_events, double max_splits, bool table = false, double max_nodes = 2e7)
+    : steps(n_events), splits(0), nodes(0), max_splits(max_splits), table(table),
+      max_nodes(max_nodes) {}
 
   // Before splitting, replace by a single event (a) every gate whose inputs
   // are used nowhere else, solved on its own, and (b) every set of events that
@@ -518,7 +647,7 @@ class Solver {
     if (F.op(root) == EVENT) return slots[*F.begin(root)];
 
     Walk walk(F, root);
-    if (!walk.repeats) return Splitter(F, slots, steps, splits, max_splits).solve(root);
+    if (!walk.repeats) return engine(F, slots, root);
 
     std::unordered_map<int, int> to;  // node of F -> node of G
     std::unordered_map<int, bool> closed;
@@ -541,11 +670,18 @@ class Solver {
     }
     const int top = copy(F, root, G, to, closed, slots, new_slots);
     if (!closed.empty() || !together.empty()) return solve(G, top, new_slots);
-    return Splitter(G, new_slots, steps, splits, max_splits).solve(top);
+    return engine(G, new_slots, top);
   }
 
  private:
   double max_splits;
+  bool table;
+  double max_nodes;
+
+  int engine(Formula& F, const Ids& slots, int root) {
+    if (table) return TableSolver(F, slots, steps, max_nodes, nodes).solve(root);
+    return Splitter(F, slots, steps, splits, max_splits).solve(root);
+  }
 
   // Copy `n` into G, numbering events in reading order.
   int copy(Formula& F, int n, Formula& G, std::unordered_map<int, int>& to,
@@ -575,7 +711,8 @@ class Reader {
   bool ok;
   Reader(Formula& F, Rcpp::CharacterVector names)
     : ok(true), F(F), plus(Rf_install("+")), times(Rf_install("*")), paren(Rf_install("(")),
-      not_(Rf_install("not")), xor_(Rf_install("xor")), vote(Rf_install("vote")) {
+      not_(Rf_install("not")), xor_(Rf_install("xor")), vote(Rf_install("vote")),
+      brace(Rf_install("{")), arrow(Rf_install("<-")), equals(Rf_install("=")) {
     for (int i = 0; i < names.size(); ++i)
       events.emplace(Rf_installTrChar(STRING_ELT(names, i)), i);
   }
@@ -583,6 +720,8 @@ class Reader {
   int read(SEXP e) {
     e = strip(e);
     if (TYPEOF(e) == SYMSXP) {
+      auto local = locals.find(e);
+      if (local != locals.end()) return local->second;
       auto it = events.find(e);
       return it == events.end() ? fail() : F.event(it->second);
     }
@@ -591,6 +730,7 @@ class Reader {
       return x == 0.0 || x == 1.0 ? static_cast<int>(x) : fail();
     }
     if (TYPEOF(e) != LANGSXP) return fail();
+    if (CAR(e) == brace) return read_block(e);
     auto hit = seen.find(e);
     if (hit != seen.end()) return hit->second;
     if (!is_call(e, plus) && !is_call(e, times)) {
@@ -616,8 +756,24 @@ class Reader {
 
  private:
   Formula& F;
-  SEXP plus, times, paren, not_, xor_, vote;
-  std::unordered_map<SEXP, int> events, seen;
+  SEXP plus, times, paren, not_, xor_, vote, brace, arrow, equals;
+  std::unordered_map<SEXP, int> events, seen, locals;
+
+  // { name <- formula; ...; formula }: each name is set once, before it is used.
+  int read_block(SEXP e) {
+    SEXP s = CDR(e);
+    if (s == R_NilValue) return fail();
+    for (; CDR(s) != R_NilValue; s = CDR(s)) {
+      const SEXP a = CAR(s);
+      if (!is_call(a, arrow) && !is_call(a, equals)) return fail();
+      const SEXP name = CADR(a);
+      if (TYPEOF(name) != SYMSXP || events.count(name) || locals.count(name)) return fail();
+      const int value = read(CADDR(a));
+      if (!ok) return 0;
+      locals.emplace(name, value);
+    }
+    return read(CAR(s));
+  }
 
   int read_gate(SEXP e) {
     const SEXP f = CAR(e);
@@ -663,14 +819,15 @@ class Reader {
 
 // [[Rcpp::export]]
 Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events,
-                                Rcpp::NumericMatrix P, double max_splits) {
+                                Rcpp::NumericMatrix P, double max_splits,
+                                std::string engine = "split", double max_nodes = 2e7) {
   const int n_events = events.size();
   Formula F(n_events);
   Reader reader(F, events);
   const int root = reader.read(formula);
   if (!reader.ok) return Rcpp::List::create(Rcpp::_["status"] = "not a formula");
 
-  Solver solver(n_events, max_splits);
+  Solver solver(n_events, max_splits, engine == "table", max_nodes);
   Ids slots(n_events);
   for (int i = 0; i < n_events; ++i) slots[i] = i;
   int result;
@@ -679,9 +836,13 @@ Rcpp::List prob_direct_cpp_impl(SEXP formula, Rcpp::CharacterVector events,
   } catch (TooManySplits&) {
     return Rcpp::List::create(Rcpp::_["status"] = "too many splits",
                               Rcpp::_["splits"] = solver.splits);
+  } catch (tfdd::TooManyNodes&) {
+    return Rcpp::List::create(Rcpp::_["status"] = "too many nodes",
+                              Rcpp::_["nodes"] = solver.nodes);
   }
   Rcpp::NumericVector out(P.nrow());
   solver.steps.run(P.begin(), P.nrow(), out.begin(), result);
   return Rcpp::List::create(Rcpp::_["status"] = "ok", Rcpp::_["prob"] = out,
-                            Rcpp::_["splits"] = solver.splits);
+                            Rcpp::_["splits"] = solver.splits,
+                            Rcpp::_["nodes"] = solver.nodes);
 }
