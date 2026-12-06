@@ -39,7 +39,7 @@ BEGIN_RCPP
 END_RCPP
 }
 // cutsets_bottomup_cpp
-CharacterVector cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, LogicalVector child_is_gate, IntegerVector order, CharacterVector names, CharacterVector gate_names, int max_order, double max_sets);
+SEXP cutsets_bottomup_cpp(IntegerVector gate_type, IntegerVector child_flat, IntegerVector child_start, IntegerVector child_end, LogicalVector child_is_gate, IntegerVector order, CharacterVector names, CharacterVector gate_names, int max_order, double max_sets);
 RcppExport SEXP _tidyfault_cutsets_bottomup_cpp(SEXP gate_typeSEXP, SEXP child_flatSEXP, SEXP child_startSEXP, SEXP child_endSEXP, SEXP child_is_gateSEXP, SEXP orderSEXP, SEXP namesSEXP, SEXP gate_namesSEXP, SEXP max_orderSEXP, SEXP max_setsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
