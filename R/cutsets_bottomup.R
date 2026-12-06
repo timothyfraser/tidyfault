@@ -2,6 +2,26 @@
 # curate(). The R side numbers gates and events and orders the gates children
 # first; the compiled side does the rest and returns the pasted cut sets.
 cutsets_bottomup = function(data, max_order = NULL) {
+  a = cutset_arrays(data, method = "bottomup")
+  cutsets_bottomup_cpp(
+    gate_type = a$gate_type,
+    child_flat = a$child_flat,
+    child_start = a$child_start,
+    child_end = a$child_end,
+    child_is_gate = a$child_is_gate,
+    order = a$order,
+    names = a$names,
+    gate_names = a$gate_names,
+    max_order = if (is.null(max_order)) 0L else as.integer(max_order),
+    max_sets = getOption("tidyfault.max_sets", 2e7)
+  )
+}
+
+# The gate table as 0-based arrays for the compiled engines: gate types
+# (1 for OR), each gate's children (a gate row or an event, events numbered in
+# the order their names sort), and the reachable gates children first, the
+# last being the one under the top event.
+cutset_arrays = function(data, method = "bottomup") {
   start = match(mocus_start(data), data$gate)
 
   # One row per parent-child link. `gate` is NA where the child is an event.
@@ -21,7 +41,7 @@ cutsets_bottomup = function(data, max_order = NULL) {
   type = as.character(data$type)
   odd = setdiff(type[reach], c("and", "or"))
   if (length(odd) > 0L) {
-    stop("concentrate(method = \"bottomup\") reads AND and OR gates only; found type ",
+    stop("concentrate(method = \"", method, "\") reads AND and OR gates only; found type ",
          paste0("`", odd, "`", collapse = ", "), ".", call. = FALSE)
   }
   if (any(lengths(items)[reach] == 0L)) {
@@ -46,7 +66,7 @@ cutsets_bottomup = function(data, max_order = NULL) {
 
   events = sort(unique(child[parent %in% reach & is.na(gate)]))
   end = cumsum(lengths(items))
-  cutsets_bottomup_cpp(
+  list(
     gate_type = as.integer(type %in% "or"),
     child_flat = ifelse(is.na(gate), match(child, events), gate) - 1L,
     child_start = c(0L, end[-length(end)]),
@@ -54,8 +74,6 @@ cutsets_bottomup = function(data, max_order = NULL) {
     child_is_gate = !is.na(gate),
     order = order - 1L,
     names = events,
-    gate_names = as.character(data$gate),
-    max_order = if (is.null(max_order)) 0L else as.integer(max_order),
-    max_sets = getOption("tidyfault.max_sets", 2e7)
+    gate_names = as.character(data$gate)
   )
 }

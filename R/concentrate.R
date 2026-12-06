@@ -3,7 +3,7 @@
 #' This function *concentrates* a fault tree into its minimal cut sets. A *cut set* is a set of basic events that, if they all occur, cause the top event (system failure). It is *minimal* when no event can be removed from it and the rest still cause the top event. It takes the data.frame outputted by the `curate()` function.
 #'
 #' @param data (Required) data.frame containing output from `curate()`. Expects the gates data.frame with columns `gate`, `type`, `class`, and `items`, plus `k` if the tree has a voting gate.
-#' @param method (Optional) Character string specifying the algorithm. Default is `"bottomup"`. Supported values are `"bottomup"`, `"mocus_rcpp"`, `"mocus_r"`, and `"mocus_original"`. All four return the same cut sets in the same order.
+#' @param method (Optional) Character string specifying the algorithm. Default is `"bottomup"`. Supported values are `"bottomup"`, `"bdd"`, `"mocus_rcpp"`, `"mocus_r"`, and `"mocus_original"`. All five return the same cut sets in the same order.
 #' @param max_order (Optional) Whole number. Keep only the cut sets with at most this many events, negated events included. Default is `NULL`, which keeps them all.
 #'
 #' @return A character vector where each element is a minimal cut set, its events joined by `*` (e.g., `"A*B"` for events A AND B). Each is a minimal set of events whose simultaneous occurrence causes system failure. If `max_order` leaves none, the result is `character(0)`. In trees with NOT or XOR gates a cut set can also hold negated events (see Details).
@@ -11,6 +11,7 @@
 #' @details The methods differ in speed, not in their result:
 #'   \itemize{
 #'     \item \strong{Bottom-up} (`method = "bottomup"`, the default): starts at the gates that hold only basic events and works up. Each gate's minimal cut sets are found once, from its children's, and reused wherever that gate appears. Use it for trees with shared gates and repeated events, which the top-down search may never finish.
+#'     \item \strong{Decision diagram} (`method = "bdd"`): builds a binary decision diagram of the tree, a table that holds the top event as a chain of yes-or-no choices about each basic event, and reads the minimal cut sets from it (Rauzy, 1993). It counts them before listing them, so it can say how many there are when they are too many to list. It reads trees without NOT and XOR gates.
 #'     \item \strong{MOCUS in C++} (`method = "mocus_rcpp"`): MOCUS, the Method of Obtaining Cut Sets, works from the top event down. It replaces each gate by its children until only basic events are left. This is the compiled version, `mocus_rcpp()`.
 #'     \item \strong{MOCUS in R} (`method = "mocus_r"`): the same search in R, `mocus_r()`, for when compiled code is unavailable.
 #'     \item \strong{Original MOCUS} (`method = "mocus_original"`): the first version of the package's search, kept for comparison.
@@ -64,7 +65,7 @@
 #' gates %>%
 #'    concentrate() %>%
 #'    tabulate(formula = formula)
-concentrate = function(data, method = c("bottomup", "mocus_rcpp", "mocus_r", "mocus_original"),
+concentrate = function(data, method = c("bottomup", "bdd", "mocus_rcpp", "mocus_r", "mocus_original"),
                        max_order = NULL){
   method = match.arg(method)
   if (!is.null(max_order) &&
@@ -83,13 +84,19 @@ concentrate = function(data, method = c("bottomup", "mocus_rcpp", "mocus_r", "mo
 
   if (method == "bottomup") {
     cuts = cutsets_bottomup(data, max_order = max_order)
+  } else if (method == "bdd") {
+    if (isFALSE(attr(data, "coherent"))) {
+      stop("concentrate(method = \"bdd\") reads trees without NOT or XOR gates. ",
+           "Use method = \"auto\" or \"bottomup\".", call. = FALSE)
+    }
+    cuts = cutsets_dd(data, max_order = max_order)
   } else if (method == "mocus_rcpp") {
     out = mocus_rcpp_ids(data)
     cuts = absorb_ids(unlist(out$raw, use.names = FALSE), lengths(out$raw), out$tokens)
   } else {
     cuts = absorb_cutsets(mocus(data, method = method))
   }
-  if (!is.null(max_order) && method != "bottomup") {
+  if (!is.null(max_order) && !method %in% c("bottomup", "bdd")) {
     cuts = cuts[lengths(strsplit(cuts, "*", fixed = TRUE)) <= max_order]
   }
 
