@@ -184,7 +184,7 @@ def test_split_cap_falls_back_to_truth_table_or_errors(monkeypatch):
     names = [f"E{i:02d}" for i in range(21)]
     big = tf.formulate(" + ".join(f"({a} * {names[0]})" for a in names[1:]) + f" + ({names[1]} * {names[2]})")
     with pytest.raises(ValueError, match="too many repeated basic events"):
-        tf.quantify_prob(big, {a: 0.1 for a in names})
+        tf.quantify_prob(big, {a: 0.1 for a in names}, method="pivotal")
 
 
 def test_unrecognised_function_uses_the_truth_table():

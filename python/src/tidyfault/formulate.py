@@ -167,27 +167,38 @@ def _vote(k, xs):
     return np.where(missing, np.nan, (failed >= k).astype(float))
 
 
-def _eval(root, env):
+def _eval(root, env, boolean=False):
     """Evaluate without recursion. Failure is a value of 1 or more; a missing input
-    gives a missing result, as in R."""
+    gives a missing result, as in R. With ``boolean`` the inputs are True/False
+    arrays, ``+`` is or and ``*`` is and, and nothing is counted."""
     val = {}
     for n in _post(root):
         kind = n[0]
         if kind == "name":
             r = env[n[1]]
         elif kind == "num":
-            r = n[1]
+            r = (n[1] != 0) if boolean else n[1]
         elif kind == "paren":
             r = val[id(n[1])]
         elif kind == "+":
-            r = val[id(n[1])] + val[id(n[2])]
+            r = (val[id(n[1])] | val[id(n[2])]) if boolean else val[id(n[1])] + val[id(n[2])]
         elif kind == "*":
-            r = val[id(n[1])] * val[id(n[2])]
+            r = (val[id(n[1])] & val[id(n[2])]) if boolean else val[id(n[1])] * val[id(n[2])]
+        elif boolean:
+            xs = [np.asarray(val[id(c)], dtype=bool) for c in n[-1]]
+            if n[1] == "not":
+                r = ~xs[0]
+            elif n[1] == "xor":
+                r = xs[0] != xs[1]
+            else:
+                r = sum(x.astype(np.int32) for x in xs) >= n[2]
         else:
             xs = [np.asarray(val[id(c)], dtype=float) for c in n[-1]]
             r = _not(xs[0]) if n[1] == "not" else _xor(*xs) if n[1] == "xor" else _vote(n[2], xs)
         val[id(n)] = r
     out = val[id(root)]
+    if boolean:
+        return out
     return float(out) if np.ndim(out) == 0 else out
 
 
@@ -217,19 +228,80 @@ def _names(root):
     return list(dict.fromkeys(n[1] for n in _post(root) if n[0] == "name"))
 
 
+def _compact_pairs(formula):
+    """The (name, equation) pairs of a compact equation: a dict, a pandas Series, or a
+    list of (name, equation) pairs, the top event first, then each part."""
+    if hasattr(formula, "items"):
+        pairs = [(k, v) for k, v in formula.items()]
+    else:
+        pairs = [tuple(p) for p in formula]
+        if any(len(p) != 2 for p in pairs):
+            raise ValueError("formulate(): a compact equation is a dict, or a list of (name, equation) pairs.")
+    if any(k is None or str(k) == "" for k, _ in pairs):
+        raise ValueError("formulate(): every element of a compact equation needs a name: "
+                         "the top event, then each part.")
+    return [(str(k), str(v)) for k, v in pairs]
+
+
 class Formula:
     """What formulate() returns: call it like R's function, positionally in
     ``args`` order or by name, with 0/1 (or any numeric) scalars or arrays.
-    ``repr()`` prints like R prints the function."""
+    ``repr()`` prints like R prints the function. A compact equation (a dict of the
+    top event and its parts) gives a function that sets each part once, from the
+    basic events up; its only arguments are the basic events."""
 
     def __init__(self, formula):
         self.formula = formula
-        self._tree = _parse(formula)
-        self.args = r_sort(_names(self._tree))
-        self.body = _deparse(self._tree)
+        self.parts = []
+        if isinstance(formula, str):
+            self._trees = [_parse(formula)]
+            self.args = r_sort(_names(self._trees[0]))
+            self.body = _deparse(self._trees[0])
+        else:
+            self._compact(_compact_pairs(formula))
+        self._tree = self._trees[0]
         if all(a.isidentifier() and not keyword.iskeyword(a) for a in self.args):
             self.__signature__ = inspect.Signature(
                 [inspect.Parameter(a, inspect.Parameter.POSITIONAL_OR_KEYWORD) for a in self.args])
+
+    def _compact(self, pairs):
+        if len(pairs) == 1:
+            self.__init__(pairs[0][1])
+            return
+        self.parts = [k for k, _ in pairs[1:]]
+        dup = [p for i, p in enumerate(self.parts) if p in self.parts[:i]]
+        if dup:
+            raise ValueError(f"formulate(): the part {dup[0]} is defined twice.")
+        trees = [_parse(v) for _, v in pairs]
+        used = list(dict.fromkeys(n for t in trees for n in _names(t)))
+        unused = [p for p in self.parts if p not in used]
+        if unused:
+            raise ValueError(f"formulate(): the part {unused[0]} is never used.")
+        for j, part in enumerate(self.parts, start=1):
+            if any(part in _names(t) for t in trees[j:]):
+                raise ValueError(
+                    f"formulate(): the part {part} is used by itself or by a part written before it. "
+                    "Give it a name that no basic event has, and list each part after the "
+                    "equations that use it.")
+        if any(p in _FUNCTIONS for p in self.parts):
+            raise ValueError("formulate(): a part has the name of a function of the package "
+                             "(not, xor or vote).")
+        self._trees = trees
+        self.args = r_sort([n for n in used if n not in self.parts])
+        steps = [f"{quote_event(k)} <- {_deparse(t)}" for (k, _), t in
+                 zip(reversed(pairs[1:]), reversed(trees[1:]))]
+        self.body = "{" + "".join(chr(10) + "    " + x for x in steps + [_deparse(trees[0])]) + chr(10) + "}"
+
+    def _run(self, env, boolean):
+        env = dict(env)
+        for k in range(len(self.parts), 0, -1):
+            env[self.parts[k - 1]] = _eval(self._trees[k], env, boolean)
+        return _eval(self._trees[0], env, boolean)
+
+    def evaluate_bool(self, env):
+        """The top event on True/False arrays (one per basic event), with ``or`` and
+        ``and`` instead of ``+`` and ``*``: nothing is counted, so nothing overflows."""
+        return self._run(env, True)
 
     def __call__(self, *args, **kwargs):
         if len(args) > len(self.args):
@@ -245,7 +317,8 @@ class Formula:
         if missing:
             raise TypeError(f'argument "{missing[0]}" is missing, with no default')
         env = {k: (np.asarray(v, dtype=float) if np.ndim(v) else float(v)) for k, v in env.items()}
-        return _eval(self._tree, env)
+        out = self._run(env, False)
+        return float(out) if np.ndim(out) == 0 else out
 
     def __repr__(self):
         return "function (" + ", ".join(quote_event(a) for a in self.args) + ") " + chr(10) + self.body
@@ -257,7 +330,10 @@ def formulate(formula) -> Formula:
     arithmetic exactly as R does (so a failure can evaluate to 2, 3, ...);
     ``not()``, ``xor()`` and ``vote()`` give 1 or 0 and count an input of 1 or more
     as failed. A missing input gives a missing result. Trees of any depth work: the
-    parser and the evaluator use an explicit stack, not recursion."""
+    parser and the evaluator use an explicit stack, not recursion.
+
+    The compact equation of ``equate()`` (a dict: the top event, then each repeated
+    part) is also accepted: each part is set once, from the basic events up."""
     return Formula(formula)
 
 

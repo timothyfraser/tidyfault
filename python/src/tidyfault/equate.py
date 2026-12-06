@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import warnings
 
 from ._options import options
 
@@ -77,12 +78,43 @@ def _gate_order(pos, gates):
     return order
 
 
-def equate(data) -> str:
+def _reachable(pos, order):
+    reach = [False] * len(pos)
+    reach[0] = True
+    for i in reversed(order):
+        if reach[i]:
+            for j in pos[i]:
+                if j is not None:
+                    reach[j] = True
+    return reach
+
+
+def _shared(pos, reach):
+    """The reachable gates that are referenced two or more times, by one gate or by several."""
+    uses = [0] * len(pos)
+    for i, p in enumerate(pos):
+        if reach[i]:
+            for j in p:
+                if j is not None:
+                    uses[j] += 1
+    return [reach[i] and uses[i] >= 2 for i in range(len(pos))]
+
+
+def equate(data, form="auto"):
     """Return the top event's boolean equation, built in one pass: gates are ordered
     children first, the written-out size is checked against
     ``options["max_terms"]``, then each gate's text is written from its operands'
     text. ``*`` is AND, ``+`` is OR, and every gate keeps its ``" (...) "``
-    wrapping. The first row is the top event."""
+    wrapping. The first row is the top event.
+
+    ``form`` is ``"auto"`` (full up to the limit; above it, compact, with a message),
+    ``"full"`` (stops above the limit) or ``"compact"``. The compact form is a dict,
+    in R's order: the top event, then each repeated part (a gate used two or more
+    times), each part after the equations that use it. A tree with no repeated gate
+    gives the full equation, as one string, in every form."""
+    if form not in ("auto", "full", "compact"):
+        raise ValueError('form must be one of "auto", "full" or "compact".')
+    auto = form == "auto"
     gates = [str(g) for g in data["gate"]]
     items = _items(data)
     written = _operand_text(items, data["set"])
@@ -96,14 +128,37 @@ def equate(data) -> str:
     for i in order:
         mentions[i] = sum(1 if p is None else mentions[p] for p in pos[i])
     limit = options["max_terms"]
-    if mentions[0] > limit:
+    big = mentions[0] > limit
+    if form == "full" and big:
         raise ValueError(
             f"The written-out equation of this tree would mention basic events {mentions[0]:,} "
             f"times (limit {limit:,.0f}) because gates are shared. Simplify the sharing, or "
-            'raise the limit with options["max_terms"] = ....')
+            'raise the limit with options["max_terms"] = ... or use `form = "compact"`.')
 
     types = [str(t) for t in data["type"]]
     ks = data["k"].tolist() if "k" in data.columns else [None] * len(gates)
+
+    if form == "compact" or (auto and big):
+        reach = _reachable(pos, order)
+        named = _shared(pos, reach)
+        if any(named):
+            if auto:
+                from .normal_form import TidyfaultMessage  # normal_form imports formulate
+                warnings.warn(
+                    "This tree is very large: written out in full, its equation would mention "
+                    f"basic events {mentions[0]:,} times (limit {limit:,.0f}). equate() wrote the "
+                    "compact form: each repeated part once, under its gate's name. "
+                    'Use `form = "full"` to force the full equation.',
+                    TidyfaultMessage, stacklevel=2)
+            text = [""] * len(gates)
+            for i in order:
+                if reach[i]:
+                    operands = [w if p is None else (quote_event(gates[p]) if named[p] else text[p])
+                                for w, p in zip(written[i], pos[i])]
+                    text[i] = equate_gate_text(types[i], operands, ks[i])
+            parts = [i for i in reversed(order) if named[i]]
+            return {gates[i]: text[i] for i in [0] + parts}
+
     text = [""] * len(gates)
     for i in order:
         operands = [w if p is None else text[p] for w, p in zip(written[i], pos[i])]

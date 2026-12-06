@@ -288,5 +288,62 @@ res$max_order <- lapply(setNames(1:5, paste0("max_order_", 1:5)),
                         function(m) suppressMessages(concentrate(g_all, max_order = m)))
 res$max_order_tree <- "random_04"
 
+# ---- v0.2.0: the compact form and the three probability methods ----------------
+# Messages are captured as text, word for word; the Python twin must equal them.
+catch_switch <- function(expr) {
+  msg <- character()
+  value <- withCallingHandlers(expr, tidyfault_switch = function(m) {
+    msg <<- c(msg, trimws(conditionMessage(m))); rlang::cnd_muffle(m) })
+  list(value = value, messages = msg)
+}
+with_opts <- function(opts, expr) { old <- options(opts); on.exit(options(old)); expr }
+
+# T -> G0 (or) -> G1, G2; G1 = S and A; G2 = S and B; S = C or D: the gate S is shared
+shared_tree <- list(
+  nodes = tibble(id = 1:9, event = c("T", "G0", "G1", "G2", "S", "A", "B", "C", "D"),
+                 type = c("top", "or", "and", "and", "or", "basic", "basic", "basic", "basic")),
+  edges = tibble(from = c(1, 2, 2, 3, 3, 4, 4, 5, 5), to = c(2, 3, 4, 5, 6, 5, 7, 8, 9)))
+sg <- curate(shared_tree$nodes, shared_tree$edges)
+sp <- c(A = 0.1, B = 0.2, C = 0.3, D = 0.4)
+sc <- equate(sg, form = "compact")
+sf <- formulate(sc)
+big <- catch_switch(with_opts(list(tidyfault.max_terms = 3), equate(sg)))
+auto_c <- catch_switch(quantify(sf, sp[formalArgs(sf)], prob = TRUE))
+res$compact <- list(
+  nodes = list(id = shared_tree$nodes$id, event = shared_tree$nodes$event, type = shared_tree$nodes$type),
+  edges = list(from = shared_tree$edges$from, to = shared_tree$edges$to),
+  compact_names = I(names(sc)), compact = I(unname(sc)),
+  full = equate(sg, form = "full"), auto_below_limit = equate(sg),
+  auto_over_limit_names = I(names(big$value)), auto_over_limit = I(unname(big$value)),
+  m1 = I(big$messages),
+  formals = I(formalArgs(sf)),
+  probs = lapply(as.list(sp), num),
+  probability = num(quantify(sf, sp[formalArgs(sf)], prob = TRUE, method = "bdd")),
+  probability_full = num(quantify(formulate(equate(sg, form = "full")), sp, prob = TRUE)),
+  probability_auto = num(auto_c$value), m3 = I(auto_c$messages))
+# the same tree in full repeats C and D, so a budget of 0 splits is passed
+ff <- formulate(equate(sg, form = "full"))
+s2 <- catch_switch(with_opts(list(tidyfault.switch_splits = 0), quantify(ff, sp, prob = TRUE)))
+res$compact$probability_budget0 <- num(s2$value)
+res$compact$m2 <- I(s2$messages)
+
+methods_rec <- list()
+for (nm in c("db", "ai", "security", "it_security")) {
+  g <- curate(ld(paste0(nm, "_nodes")), ld(paste0(nm, "_edges")))
+  f <- formulate(equate(g)); fa <- formalArgs(f)
+  pr <- ld(paste0(nm, "_probs"))
+  p <- (if (all(c("event", "probability") %in% names(pr))) setNames(pr$probability, pr$event) else unlist(pr[1, ]))[fa]
+  scen <- as.data.frame(rbind(p, p / 2, pmin(p * 2, 1)))
+  s2 <- catch_switch(with_opts(list(tidyfault.switch_splits = 0),
+                               quantify(f, scen, prob = TRUE)))
+  methods_rec[[nm]] <- list(
+    scenarios = lapply(as.list(scen), num),
+    auto = num(quantify(f, scen, prob = TRUE)),
+    pivotal = num(quantify(f, scen, prob = TRUE, method = "pivotal")),
+    bdd = num(quantify(f, scen, prob = TRUE, method = "bdd")),
+    auto_budget0 = num(s2$value), m2 = I(s2$messages))
+}
+res$methods <- methods_rec
+
 writeLines(toJSON(res, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null"), out, useBytes = TRUE)
 cat("wrote", out, "\n")

@@ -43,7 +43,7 @@ def test_shared_gates_hit_max_terms():
     d = _table([(r[0], "and" if r[2] == "gate" else "top", r[2], r[3]) for r in rows])
     d["items"] = d["items"].apply(lambda x: list(x))
     with pytest.raises(ValueError, match="mention basic events"):
-        tf.equate(d)
+        tf.equate(d, form="full")
     old = options["max_terms"]
     options["max_terms"] = 1e9
     try:
@@ -62,3 +62,42 @@ def test_cycle_is_named():
 def test_gate_text_hook():
     assert eq_mod._gate_text("and", ["a", "b"]) == " (a * b) "
     assert eq_mod._gate_text("or", ["a", "b"], None) == " (a + b) "
+
+
+def _chain(n=30):
+    rows = [(f"G{i}", "and", "gate", [f"G{i+1}", f"G{i+1}"]) for i in range(1, n)]
+    rows = [("T", "top", "top", ["G1"])] + rows + [(f"G{n}", "or", "gate", ["A", "B"])]
+    d = _table(rows)
+    d["items"] = d["items"].apply(list)
+    return d
+
+
+def test_chain_of_doubly_shared_gates_is_compact_in_auto():
+    import time
+    d = _chain()
+    t = time.time()
+    with pytest.raises(ValueError, match="times \(limit"):
+        tf.equate(d, form="full")
+    with pytest.warns(tf.normal_form.TidyfaultMessage, match="compact form") as w:
+        eq = tf.equate(d)
+    assert len(w) == 1 and time.time() - t < 2
+    assert len(eq) == 30 and list(eq)[:2] == ["T", "G2"] or list(eq)[1] == "G2"
+    f = tf.formulate(eq)
+    assert f.args == ["A", "B"]
+    assert tf.quantify_binary(f, {"A": 1, "B": 0}) and not tf.quantify_binary(f, {"A": 0, "B": 0})
+
+
+def test_no_message_when_nothing_repeats():
+    import warnings
+    d = _table([("T", "top", "top", ["G1"]), ("G1", "and", "gate", ["A", "B"])])
+    d["items"] = d["items"].apply(list)
+    old = options["max_terms"]
+    options["max_terms"] = 1
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            out = tf.equate(d)
+        assert isinstance(out, str)
+        assert tf.equate(d, form="compact") == out
+    finally:
+        options["max_terms"] = old
