@@ -174,6 +174,20 @@ test_that("the truth table refuses trees with too many events", {
   )
 })
 
+test_that("fast = FALSE gives 0/1 outcomes on trees whose failure count passes 2^31", {
+  # (A1 + B1) * ... * (A32 + B32) counts 2^32 ways to fail when every event fails
+  eq <- paste0("(A", 1:32, " + B", 1:32, ")", collapse = " * ")
+  f <- formulate(eq)
+  ones <- setNames(rep(1, 64), formalArgs(f))
+  expect_no_warning(out <- quantify(f, ones, fast = FALSE))
+  expect_identical(out, TRUE)
+  rows <- as.data.frame(as.list(ones))[c(1, 1), ]
+  rows[2, "A1"] <- 0
+  rows[2, "B1"] <- 0
+  expect_identical(quantify(f, rows, fast = FALSE), c(TRUE, FALSE))
+  expect_identical(quantify(f, rows, fast = FALSE), quantify(f, rows, fast = TRUE))
+})
+
 test_that("fast = FALSE still matches fast = TRUE on a small tree", {
   data("fakenodes", package = "tidyfault")
   data("fakeedges", package = "tidyfault")

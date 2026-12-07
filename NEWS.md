@@ -46,6 +46,8 @@
 
 * `quantify()` and `quantify_prob_fast()` get `method = c("auto", "pivotal", "bdd")`: `"auto"` keeps pivotal decomposition and, for a very large tree or a compact equation, switches to a binary decision diagram with one message (`tidyfault.switch_splits`, `tidyfault.max_nodes`). They also read formulas written as a block of named parts (`{ G3 <- (C * D); ((G3 + A) * (G3 + B)) }`).
 
+* `quantify()` with `fast = FALSE` and 0/1 inputs counts failures in doubles, not integers, so a large tree no longer gives `NA` with integer-overflow warnings (a 323-event tree gave `NA` where `fast = TRUE` gave `TRUE`).
+
 * `quantify_binary_fast()` evaluates the functions from `formulate()` with `TRUE`/`FALSE`, so large trees no longer give `NA` from integer overflow.
 
 * `quantify_sim(binomial = TRUE)` with a very large number of systems times events (`tidyfault.draw_bytes`, default 256 MB) draws one event at a time and keeps one byte per system and event, giving the same results and random state with far less memory.

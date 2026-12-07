@@ -78,7 +78,9 @@ quantify_binary = function(f, newdata) {
       stop("newdata must contain columns for all basic events. Missing: ",
            paste(missing_events, collapse = ", "))
 
-    args = lapply(fargs, function(a) as.integer(as.logical(newdata[[a]])))
+    # Doubles, not integers: the formula counts failures with + and *, and on a
+    # large tree the count passes 2^31 (integer overflow gives NA)
+    args = lapply(fargs, function(a) as.numeric(as.logical(newdata[[a]])))
     names(args) = fargs
     res = do.call(f, args)
     # One outcome per row, also when the tree has only house events
@@ -97,7 +99,7 @@ quantify_binary = function(f, newdata) {
       stop("newdata must contain values for all basic events. Missing: ",
            paste(missing_events, collapse = ", "))
 
-    args = lapply(newdata[fargs], function(x) as.integer(as.logical(x)))
+    args = lapply(newdata[fargs], function(x) as.numeric(as.logical(x)))
     as.logical(do.call(f, args) >= 1)
   }
 }
