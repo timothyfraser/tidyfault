@@ -49,16 +49,5 @@ SEXP cutsets_dd_cpp(IntegerVector gate_type, IntegerVector child_flat,
     return List::create(_["order"] = wrap(res.sizes), _["n"] = wrap(res.n));
   }
 
-  std::vector<std::string> label(n_events);
-  for (int e = 0; e < n_events; e++) {
-    SEXP ch = STRING_ELT(names, e);
-    if (ch != NA_STRING) label[e] = Rf_translateCharUTF8(ch);
-  }
-  std::vector<int> rank(n_events);
-  for (int e = 0; e < n_events; e++) rank[e] = e;
-  CharacterVector out(res.listing.ord.size());
-  paste(res.listing, rank, label, [&](size_t q, const std::string& s) {
-    out[q] = Rf_mkCharLenCE(s.c_str(), (int)s.size(), CE_UTF8);
-  });
-  return out;
+  return listing_to_strings(res.listing, names);
 }
