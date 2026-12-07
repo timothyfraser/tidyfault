@@ -41,7 +41,7 @@ def _pivotal(f, fargs, P, max_splits=None):
         if max_splits is None and len(fargs) > 20:
             raise ValueError(
                 "The tree has too many repeated basic events for the exact probability method: "
-                f"more than {int(options["max_splits"]):,} splits were needed for its {len(fargs)} basic "
+                f"more than {int(options['max_splits']):,} splits were needed for its {len(fargs)} basic "
                 f"events, and the truth table would need 2^{len(fargs)} rows.") from None
         raise
 

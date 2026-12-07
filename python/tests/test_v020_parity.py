@@ -15,7 +15,10 @@ import tidyfault as tf
 from tidyfault._life import life_prob
 
 REF = json.loads((Path(__file__).resolve().parent / "reference" / "r_reference.json").read_text(encoding="utf-8"))
-RTOL = 1e-12
+# R wrote the reference on Windows. Other platforms' math libraries (scipy's life
+# distributions, libm) differ in the last bits, and ratios such as criticality add
+# those differences up, so the answers are compared to 1e-10, not to the last digit.
+RTOL = 1e-10
 
 
 def fl(x):
@@ -26,7 +29,10 @@ def close(got, want, atol=1e-300):
     got = np.atleast_1d(np.asarray(got, dtype=float))
     want = np.asarray([fl(x) for x in np.atleast_1d(np.asarray(want, dtype=object))])
     assert got.shape == want.shape
-    assert np.allclose(got, want, rtol=RTOL, atol=atol, equal_nan=True)
+    ok = np.isclose(got, want, rtol=RTOL, atol=atol, equal_nan=True)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rel = np.nanmax(np.where(ok, 0.0, np.abs(got - want) / np.abs(want))) if not ok.all() else 0.0
+    assert ok.all(), f"largest relative difference {rel:.3e} (tolerance {RTOL:.0e})"
 
 
 def listed(x):

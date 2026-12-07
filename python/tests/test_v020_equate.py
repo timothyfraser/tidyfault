@@ -76,7 +76,7 @@ def test_chain_of_doubly_shared_gates_is_compact_in_auto():
     import time
     d = _chain()
     t = time.time()
-    with pytest.raises(ValueError, match="times \(limit"):
+    with pytest.raises(ValueError, match=r"times \(limit"):
         tf.equate(d, form="full")
     with pytest.warns(tf.normal_form.TidyfaultMessage, match="compact form") as w:
         eq = tf.equate(d)
