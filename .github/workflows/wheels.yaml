@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-latest] # macos-14 is retired
     steps:
       - uses: actions/checkout@v4
       - uses: pypa/cibuildwheel@v4.3.5
