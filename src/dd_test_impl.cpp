@@ -1,6 +1,8 @@
 // Test hooks for dd.h.
 #include <Rcpp.h>
-#include "dd.h"
+#include "core/dd.h"
+
+static void r_check() { Rcpp::checkUserInterrupt(); }
 
 // Gates are given inputs first, 0-based. type: 1 and, 2 or, 3 not, 4 xor,
 // 5 at least k. child_kind: 0 gate, 1 event (its level), 2 constant.
@@ -14,6 +16,7 @@ Rcpp::List dd_test_formula_cpp(Rcpp::IntegerVector type, Rcpp::IntegerVector k,
                                Rcpp::IntegerVector child_kind,
                                Rcpp::IntegerVector child_val, int n_events,
                                double max_rows, bool collect) {
+  tfcore::InterruptScope scope(r_check);
   tfdd::Table t((size_t)max_rows);
   const int n_gates = type.size();
   std::vector<int> of(n_gates, 0);
@@ -66,6 +69,7 @@ Rcpp::List dd_test_formula_cpp(Rcpp::IntegerVector type, Rcpp::IntegerVector k,
 // status "too many nodes" when max_rows is passed.
 // [[Rcpp::export]]
 Rcpp::List dd_test_pairs_cpp(int n_pairs, bool pairwise, double max_rows) {
+  tfcore::InterruptScope scope(r_check);
   tfdd::Table t((size_t)max_rows);
   try {
     int r = 0;

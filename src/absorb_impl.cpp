@@ -4,7 +4,7 @@
 // Each product is a set of basic events, given as 1-based integer indices.
 // [[Rcpp::plugins(cpp11)]]
 #include <Rcpp.h>
-#include "bitset.h"
+#include "bitset_r.h"
 
 using namespace Rcpp;
 
@@ -28,6 +28,7 @@ static BitSets encode_products(IntegerVector flat, IntegerVector lens,
 
 // [[Rcpp::export]]
 List absorb_cpp_impl(IntegerVector flat, IntegerVector lens, int n_events) {
+  tfcore::InterruptScope scope(tf_r_check);
   BitSets bs = encode_products(flat, lens, n_events);
   std::vector<int> size;
   std::vector<int> kept = minimal_sets(bs, &size);
@@ -51,6 +52,7 @@ List absorb_cpp_impl(IntegerVector flat, IntegerVector lens, int n_events) {
 CharacterVector absorb_strings_cpp(IntegerVector flat, IntegerVector lens,
                                    int n_events, IntegerVector rank,
                                    CharacterVector names) {
+  tfcore::InterruptScope scope(tf_r_check);
   if (rank.size() != n_events || names.size() != n_events) {
     stop("absorb_strings_cpp(): rank and names must have length n_events.");
   }
