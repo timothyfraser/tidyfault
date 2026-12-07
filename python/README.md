@@ -20,6 +20,12 @@ pip install "git+https://github.com/timothyfraser/tidyfault#subdirectory=python"
 From a clone of the repository, `pip install "./python[test]"` also installs
 pytest, and `python -m pytest python/tests -q` runs the suite.
 
+Installing from source compiles tidyfault's engines, the C++ code the R package
+uses, so it needs a C++ compiler (on Windows without Visual Studio, see the note
+at the top of `python/CMakeLists.txt`). Without one, pip installs the
+pure-Python engines, which give the same answers more slowly, and tidyfault says
+so once per session. Set `TIDYFAULT_PURE_PYTHON=1` to use them on purpose.
+
 ```python
 import tidyfault as tf
 

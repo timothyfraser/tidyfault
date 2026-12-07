@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["scikit-build-core>=0.11", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "tidyfault"
@@ -24,12 +24,23 @@ test = ["pytest"]
 [project.urls]
 Homepage = "https://github.com/timothyfraser/tidyfault"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/tidyfault"]
-# data/*.csv sit inside the package directory, so the wheel includes them.
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.packages = ["src/tidyfault"]           # data/*.csv inside the package travel with it, as today
+sdist.include = ["core/*.h", "tests", "README.md"]
+sdist.force-include = { "../src/core" = "core" }   # the sdist carries the core headers
 
-[tool.hatch.build.targets.sdist]
-include = ["src/tidyfault", "tests", "README.md", "pyproject.toml"]
+# No compiler (a source install anywhere): retry as a pure-Python wheel.
+[[tool.scikit-build.overrides]]
+if.failed = true
+wheel.cmake = false
+wheel.py-api = "py3"
+
+# The website's Pyodide wheel: pure Python on purpose.
+[[tool.scikit-build.overrides]]
+if.env.TIDYFAULT_PURE_WHEEL = true
+wheel.cmake = false
+wheel.py-api = "py3"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

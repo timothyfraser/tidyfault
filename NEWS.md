@@ -64,6 +64,8 @@
 
 * The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`. Its `quantify_sim()` and `quantify_ci()` draw and evaluate simulations in blocks of rows, so one million simulated systems on a 122-event tree need about 240 MB, not 2.3 GB, with identical results for every seed.
 
+* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session. Two Python behaviours now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
+
 # tidyfault 0.1.0
 
 * First CRAN release.

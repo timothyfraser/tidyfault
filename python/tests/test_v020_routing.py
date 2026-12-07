@@ -58,6 +58,7 @@ def test_not_xor_vote_on_booleans():
 import warnings as _w
 
 from tidyfault._options import options as _opt
+from tidyfault import _engine
 from tidyfault._prob_direct import TooManyNodes, prob_direct
 from tidyfault.normal_form import TidyfaultMessage
 
@@ -71,7 +72,7 @@ def _scenarios(f, n=4, seed=1):
 def test_table_engine_matches_split_and_truth_table():
     f = tf.formulate(_EQ)
     nd = _scenarios(f)
-    P = nd.to_numpy()
+    P = nd.to_numpy().copy()  # writable under pandas 3 copy-on-write
     split = prob_direct(f, f.args, P)
     table = prob_direct(f, f.args, P, engine="table")
     truth = tf.quantify_prob(f, nd, truth_table=tf.calculate(f))
@@ -84,8 +85,12 @@ def test_table_engine_on_compact_function_and_constants():
     f = tf.formulate(tf.equate(SHARED, form="compact"))
     full = tf.formulate(tf.equate(SHARED, form="full"))
     nd = _scenarios(f)
-    assert prob_direct(f, f.args, nd.to_numpy()) is None
+    split = prob_direct(f, f.args, nd.to_numpy())
     want = tf.quantify_prob(full, nd, truth_table=tf.calculate(full))
+    if _engine.core() is None:  # the pure-Python split engine leaves compact functions to the truth table
+        assert split is None
+    else:  # the compiled split engine solves them, as R's does
+        assert np.allclose(split, want, atol=1e-12)
     assert np.allclose(prob_direct(f, f.args, nd.to_numpy(), engine="table"), want, atol=1e-12)
     g = tf.formulate("(A * 1) + (B * 0)")
     assert np.allclose(prob_direct(g, g.args, np.array([[0.3, 0.9]]), engine="table"), [0.3])

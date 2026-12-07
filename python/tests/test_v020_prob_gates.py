@@ -41,6 +41,7 @@ def OR(a, b):
 def make(tree, args):
     f = Formula("A")
     f._tree, f.args = tree, sorted(args)
+    f._trees = [tree]  # the engines read the formula's tree list
     return f
 
 

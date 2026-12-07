@@ -19,7 +19,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import _dd
+from . import _dd, _engine
 from ._options import options
 from .formulate import Formula
 
@@ -220,8 +220,8 @@ def _prob(node, P, state):
 TooManyNodes = _dd.TooManyNodes
 
 
-def prob_direct(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
-    """Probability per row of ``P`` (scenarios x events, columns in ``fargs``
+def _prob_direct_py(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
+    """The pure-Python engine of ``prob_direct``. Probability per row of ``P`` (scenarios x events, columns in ``fargs``
     order), or None when ``f`` is not a formulate() formula. With ``engine="split"``
     (default) the formula is split on repeated events and TooManySplits is raised
     past ``max_splits`` (default ``options["max_splits"]``); a compact function gives None. With
@@ -248,5 +248,48 @@ def prob_direct(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
         state = {"splits": 0, "max_splits": options["max_splits"] if max_splits is None else max_splits, "cache": {}}
         with np.errstate(invalid="ignore"):
             out = np.array(_prob(tree, P, state), dtype=float)
+    out[np.isnan(P).any(axis=1)] = np.nan
+    return out
+
+
+def prob_direct(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
+    """Probability per row of ``P`` (scenarios x events, columns in ``fargs``
+    order), or None when ``f`` is not a formulate() formula. With ``engine="split"``
+    (default) the formula is split on repeated events and TooManySplits is raised
+    past ``max_splits`` (default ``options["max_splits"]``). With
+    ``engine="table"`` a binary decision diagram is built, for compact functions
+    too, and TooManyNodes is raised past ``max_nodes`` rows (default
+    ``options["max_nodes"]``). Rows of ``P`` with a missing value give NaN.
+
+    The compiled engine (``tidyfault._core``) runs when it is available, the
+    same one R uses; otherwise ``_prob_direct_py`` does. Two things follow from
+    that: the split engine counts splits as R does, so the point where "auto"
+    switches to the diagram is R's; and a compact function (``f.parts``) under
+    ``engine="split"`` is solved, where the pure-Python engine returns None."""
+    if engine not in ("split", "table"):
+        raise ValueError('engine must be "split" or "table".')
+    if not isinstance(f, Formula):
+        return None
+    c = _engine.core()
+    if c is None:
+        return _prob_direct_py(f, fargs, P, max_splits=max_splits, engine=engine, max_nodes=max_nodes)
+    arrays = _engine.formula_arrays(f, fargs)
+    if arrays is None:
+        return None
+    P = np.asarray(P, dtype=float)
+    res = c.prob_direct(
+        *arrays, len(fargs), P,
+        max_splits=float(options["max_splits"] if max_splits is None else max_splits),
+        engine=engine,
+        max_nodes=float(options["max_nodes"] if max_nodes is None else max_nodes),
+    )
+    status = res["status"]
+    if status == "too many splits":
+        raise TooManySplits()
+    if status == "too many nodes":
+        raise TooManyNodes()
+    if status != "ok":
+        return None
+    out = np.array(res["prob"], dtype=float)
     out[np.isnan(P).any(axis=1)] = np.nan
     return out
