@@ -11,6 +11,7 @@
 #include <vector>
 #include "common.h"
 #include "bitset.h"
+#include "cutset_result.h"
 
 namespace tfcore {
 
@@ -193,17 +194,6 @@ struct Engine {
 
 }  // namespace bottomup
 
-#ifndef TIDYFAULT_CORE_CUTSET_RESULT
-#define TIDYFAULT_CORE_CUTSET_RESULT
-struct CutsetResult {
-  Status status;
-  int gate;            // bottom-up TOO_MANY_SETS: the gate row that passed the limit
-  double limit;        // bottom-up: max_sets as used (capped at 2^31 - 1)
-  double total;        // diagram TOO_MANY_SETS: the number of sets within max_order
-  std::vector<int> sizes; std::vector<double> n;    // diagram, count_only
-  Listing listing;     // OK and not count_only: the sets, in listing order
-};
-#endif
 
 // `order` lists the gates children first (0-based rows); its last is the one
 // under the top event. A child is a gate row or an event, both 0-based; events
