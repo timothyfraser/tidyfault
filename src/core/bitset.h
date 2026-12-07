@@ -17,15 +17,24 @@
 inline int popcount64(uint64_t x) { return __builtin_popcountll(x); }
 inline int ctz64(uint64_t x) { return __builtin_ctzll(x); }
 #else
+// Other compilers (MSVC builds the Python package on Windows): count the bits
+// in constant time, and find the lowest set bit with MSVC's intrinsic.
 inline int popcount64(uint64_t x) {
-  int c = 0;
-  while (x) {
-    x &= x - 1;
-    c++;
-  }
-  return c;
+  x = x - ((x >> 1) & 0x5555555555555555ULL);
+  x = (x & 0x3333333333333333ULL) + ((x >> 2) & 0x3333333333333333ULL);
+  x = (x + (x >> 4)) & 0x0F0F0F0F0F0F0F0FULL;
+  return (int)((x * 0x0101010101010101ULL) >> 56);
 }
+#if defined(_MSC_VER)
+#include <intrin.h>
+inline int ctz64(uint64_t x) {
+  unsigned long i;
+  _BitScanForward64(&i, x);
+  return (int)i;
+}
+#else
 inline int ctz64(uint64_t x) { return popcount64((x & (~x + 1)) - 1); }
+#endif
 #endif
 
 struct BitSets {

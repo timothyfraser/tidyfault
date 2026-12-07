@@ -18,6 +18,7 @@
 
 #include "common.h"
 #include "dd.h"
+#include "bitset.h"  // popcount64(), which MSVC needs instead of a GCC builtin
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -474,7 +475,7 @@ class TableSolver {
   int n_below(int n) {
     if (count[n] < 0) {
       int c = 0;
-      for (int w = 0; w < F.n_words(); ++w) c += __builtin_popcountll(F.events(n)[w]);
+      for (int w = 0; w < F.n_words(); ++w) c += popcount64(F.events(n)[w]);
       count[n] = c;
     }
     return count[n];
