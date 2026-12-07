@@ -51,6 +51,18 @@
 
 calculate = function(f){
 
+  # The table has 2^n rows; R cannot index more than .Machine$integer.max
+  n_events = length(formalArgs(f))
+  if (n_events * log(2) >= log(.Machine$integer.max)) {
+    rlang::abort(paste0(
+      "This tree has ", n_events, " basic events, so its truth table would ",
+      "have 2^", n_events, " rows, more than R can hold (",
+      format(.Machine$integer.max, big.mark = ",", scientific = FALSE),
+      "). Use `fast = TRUE` in `quantify()`, which does not build a truth ",
+      "table."),
+      class = "tidyfault_too_many_rows")
+  }
+
   # Every combination of 0 and 1, with one column per basic event
   fgrid = rlang::inject(expand_grid(!!!rlang::rep_named(formalArgs(f), list(c(0, 1)))))
 

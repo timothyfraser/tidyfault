@@ -162,3 +162,25 @@ test_that("the split cap falls back on small trees and stops on large ones", {
     "too many repeated basic events"
   )
 })
+
+test_that("the truth table refuses trees with too many events", {
+  nms <- sprintf("E%02d", 1:40)
+  f <- function() NULL
+  formals(f) <- setNames(rep(list(quote(expr = )), 40), nms)
+  expect_error(calculate(f), "40 basic events", class = "tidyfault_too_many_rows")
+  expect_error(
+    quantify(f, newdata = rep(0.01, 40), prob = TRUE, fast = FALSE),
+    "fast = TRUE", class = "tidyfault_too_many_rows"
+  )
+})
+
+test_that("fast = FALSE still matches fast = TRUE on a small tree", {
+  data("fakenodes", package = "tidyfault")
+  data("fakeedges", package = "tidyfault")
+  f <- curate(fakenodes, fakeedges) |> equate() |> formulate()
+  p <- c(0.1, 0.2, 0.05, 0.15)
+  expect_equal(
+    quantify(f, p, prob = TRUE, fast = FALSE),
+    quantify(f, p, prob = TRUE, fast = TRUE)
+  )
+})
