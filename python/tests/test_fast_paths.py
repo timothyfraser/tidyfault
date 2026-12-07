@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 import tidyfault as tf
-from tidyfault import _prob_direct
+from tidyfault import _options, _prob_direct
 from tidyfault.concentrate import _minimal
 from tidyfault.formulate import r_sort
 from tidyfault.mocus import _mocus
@@ -178,7 +178,7 @@ def test_missing_probability_gives_na_for_that_row_only():
 
 
 def test_split_cap_falls_back_to_truth_table_or_errors(monkeypatch):
-    monkeypatch.setattr(_prob_direct, "MAX_SPLITS", 0)
+    monkeypatch.setitem(_options.options, "max_splits", 0)
     f = tf.formulate("(A * B) + (A * C)")
     assert tf.quantify_prob(f, {"A": 0.5, "B": 0.5, "C": 0.5}) == pytest.approx(0.375)
     names = [f"E{i:02d}" for i in range(21)]

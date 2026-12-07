@@ -14,10 +14,22 @@ import numpy as np
 import pandas as pd
 
 from ._life import life_prob
+from ._options import options
 from .quantify import quantify
 
-# Rows (cells x draws) per block. Set it to a smaller number to test chunking.
-CHUNK_ROWS = 100_000
+
+def chunk_rows():
+    """Rows (cells x draws) per block: options["chunk_rows"], as R's
+    tidyfault.chunk_rows. Memory use changes with it, never the numbers."""
+    return max(1, int(options["chunk_rows"]))
+
+
+def _draw_block(n, k):
+    """Draws made at once: within DRAW_BLOCK, chunk_rows, and the draw_bytes
+    budget (16 bytes per draw and event: one Normal, one uniform)."""
+    by_bytes = int(options["draw_bytes"] // (16 * max(1, k)))
+    return max(1, min(n, DRAW_BLOCK, chunk_rows(), by_bytes))
+
 # Draws (rows of the n x k Normal and uniform numbers) made and evaluated at once.
 DRAW_BLOCK = 20_000
 # quantify() checks every possible state of the tree for every row; with many
@@ -137,7 +149,7 @@ def sim_engine(f, spec, K=None, u=None, keep_events=False, summarise=False, leve
     cells = len(spec["row"])
     events = spec["events"]
     binomial = draws.binomial
-    m = max(1, min(n, DRAW_BLOCK, CHUNK_ROWS))
+    m = _draw_block(n, len(events))
     probs = np.round([(1 - level) / 2, (1 + level) / 2], 12)
 
     top = np.zeros((cells, n), dtype=bool if binomial else float)
@@ -146,7 +158,7 @@ def sim_engine(f, spec, K=None, u=None, keep_events=False, summarise=False, leve
     for start in range(0, n, m):
         mm = min(m, n - start)
         Kb, ub = draws.take(mm)
-        per = max(1, CHUNK_ROWS // mm)
+        per = max(1, chunk_rows() // mm)
         for first in range(0, cells, per):
             idx = np.arange(first, min(first + per, cells))
             P = cell_probs(spec, idx, Kb)
@@ -195,7 +207,7 @@ def run_draws(f, spec, n, cv, seed, binomial=False, keep_events=False, summarise
     n = int(n)
     k = len(spec["events"])
     rng = np.random.default_rng(seed)
-    block = max(1, min(n, DRAW_BLOCK, CHUNK_ROWS))
+    block = _draw_block(n, k)
     if binomial:
         # The uniforms come after all n x k Normals: a second generator, copied
         # from the first, is moved past them (the Normals are made and dropped).

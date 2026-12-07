@@ -143,13 +143,13 @@ def equate(data, form="auto"):
         named = _shared(pos, reach)
         if any(named):
             if auto:
-                from .normal_form import TidyfaultMessage  # normal_form imports formulate
+                from .normal_form import TidyfaultSwitch  # normal_form imports formulate
                 warnings.warn(
                     "This tree is very large: written out in full, its equation would mention "
                     f"basic events {mentions[0]:,} times (limit {limit:,.0f}). equate() wrote the "
                     "compact form: each repeated part once, under its gate's name. "
                     'Use `form = "full"` to force the full equation.',
-                    TidyfaultMessage, stacklevel=2)
+                    TidyfaultSwitch, stacklevel=2)
             text = [""] * len(gates)
             for i in order:
                 if reach[i]:

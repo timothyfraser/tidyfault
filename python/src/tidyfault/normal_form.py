@@ -7,7 +7,8 @@ already AND/OR comes back as it was. A rewritten one carries ``attrs["coherent"]
 False when the top event always or never happens, else None).
 
 Messages: like R's ``rlang::inform()``, a ``TidyfaultMessage`` (a UserWarning
-subclass, so one ``warnings.filterwarnings`` call silences them)."""
+subclass, so one ``warnings.filterwarnings`` call silences them); the notes that
+say "auto" switched method are the subclass ``TidyfaultSwitch``."""
 
 from __future__ import annotations
 
@@ -21,6 +22,12 @@ from .mocus import _gate_table
 
 class TidyfaultMessage(UserWarning):
     """A note for the user, not a problem: what R's rlang::inform() says."""
+
+
+class TidyfaultSwitch(TidyfaultMessage):
+    """The note "auto" gives when it leaves its default way of working for a
+    large tree (R's class ``tidyfault_switch``). Filter these alone with
+    ``warnings.filterwarnings("ignore", category=TidyfaultSwitch)``."""
 
 
 ON, OFF = "*1", "*0"  # no event name holds `*`, so these cannot be mistaken for one

@@ -14,7 +14,7 @@ from . import _prob_direct
 from .calculate import calculate
 from ._options import options
 from .formulate import Formula, formal_args
-from .normal_form import TidyfaultMessage
+from .normal_form import TidyfaultSwitch
 
 
 def _row_probs(tt_mat, P):
@@ -31,7 +31,7 @@ def _check_tt(truth_table, fargs):
 
 
 def _switch(text):
-    warnings.warn(text, TidyfaultMessage, stacklevel=4)
+    warnings.warn(text, TidyfaultSwitch, stacklevel=4)
 
 
 def _pivotal(f, fargs, P, max_splits=None):
@@ -41,7 +41,7 @@ def _pivotal(f, fargs, P, max_splits=None):
         if max_splits is None and len(fargs) > 20:
             raise ValueError(
                 "The tree has too many repeated basic events for the exact probability method: "
-                f"more than {_prob_direct.MAX_SPLITS} splits were needed for its {len(fargs)} basic "
+                f"more than {int(options["max_splits"]):,} splits were needed for its {len(fargs)} basic "
                 f"events, and the truth table would need 2^{len(fargs)} rows.") from None
         raise
 

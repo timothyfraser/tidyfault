@@ -95,7 +95,7 @@ def test_chunk_size_changes_nothing(f, rates, monkeypatch):
     a = tf.quantify_sim(f, rates, time=t, n=30, seed=2, binomial=True, keep_events=True)
     c = tf.quantify_ci(f, rates, time=t, n=30, seed=2)
     for rows in (40, 7):  # 7: a block smaller than one cell, which is then sliced by draw
-        monkeypatch.setattr(_sim_engine, "CHUNK_ROWS", rows)
+        monkeypatch.setitem(tf.options, "chunk_rows", rows)
         b = tf.quantify_sim(f, rates, time=t, n=30, seed=2, binomial=True, keep_events=True)
         d = tf.quantify_ci(f, rates, time=t, n=30, seed=2)
         pd.testing.assert_frame_equal(a, b)
@@ -174,3 +174,18 @@ def test_no_time_warning_once(f):
         tf.quantify_ci(f, probs, n=5, seed=1)
         tf.quantify_ci(f, probs, n=5, seed=1)
     assert sum(issubclass(x.category, FutureWarning) for x in w) == 1
+
+
+def test_draw_bytes_changes_nothing(f, rates, monkeypatch):
+    kw = dict(time=[0, 4380], n=30, seed=2)
+    a = tf.quantify_sim(f, rates, binomial=True, keep_events=True, **kw)
+    monkeypatch.setitem(tf.options, "draw_bytes", 16 * 3)  # a block of a few draws
+    assert _sim_engine._draw_block(30, 3) == 1
+    pd.testing.assert_frame_equal(
+        a, tf.quantify_sim(f, rates, binomial=True, keep_events=True, **kw), check_exact=True)
+
+
+def test_memory_option_defaults():
+    assert tf.options["chunk_rows"] == 1e5
+    assert tf.options["draw_bytes"] == 256e6
+    assert tf.options["max_splits"] == 2_000_000

@@ -89,7 +89,7 @@ def quantify(f, newdata, prob=False, fast=True, method="auto"):
     "auto" (default) uses pivotal decomposition and, for a very large tree,
     switches to a binary decision diagram with one message; "pivotal" never
     switches; "bdd" always uses the diagram. The answer is the same. The options
-    ``switch_splits`` and ``max_nodes`` (``tidyfault._options.options``) set the limits."""
+    ``switch_splits``, ``max_splits`` and ``max_nodes`` (``tidyfault.options``) set the limits; the message is a ``TidyfaultSwitch``."""
     if not isinstance(prob, (bool, np.bool_)):
         raise ValueError("prob must be a single TRUE/FALSE value.")
     if not isinstance(fast, (bool, np.bool_)):

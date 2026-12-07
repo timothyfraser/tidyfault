@@ -39,6 +39,13 @@ def quantify_sim(f, data, time=None, n=1000, cv=0.2, seed=None, binomial=False, 
         ``data`` has it), ``time``, ``sim`` (1 to ``n``), then ``p_top`` or
         ``top``, then the basic events if ``keep_events``. The draws come from
         numpy, not R's random stream: the same seed gives different draws.
+
+    Notes
+    -----
+    Draws are evaluated in blocks of ``options["chunk_rows"]`` rows (default
+    1e5), so memory does not grow with ``n``, and the random numbers are made
+    in blocks that stay within ``options["draw_bytes"]`` (default 256e6) bytes.
+    The results are the same either way.
     """
     if time is None and (is_event_table(data) or not (
             isinstance(data, pd.DataFrame) and "time" in data.columns)):

@@ -11,6 +11,7 @@ from .data import load_data
 from .equate import equate
 from .formulate import Formula, formal_args, formulate
 from ._options import options
+from .normal_form import TidyfaultMessage, TidyfaultSwitch
 from .gates import gate, gate_and, gate_house, gate_not, gate_or, gate_top, gate_vote, gate_xor, get_gate
 from .mocus import mocus, mocus_cpp, mocus_r, mocus_rcpp
 from .populate import populate
@@ -36,7 +37,7 @@ __all__ = [
     "quantify_importance",
     # Python-side helpers
     "Formula", "formal_args", "as_nodes", "as_edges", "validate_tree",
-    "load_data", "NODE_TYPES", "GATE_TYPES", "as_tree", "tree_types", "options",
+    "load_data", "NODE_TYPES", "GATE_TYPES", "as_tree", "tree_types", "options", "TidyfaultMessage", "TidyfaultSwitch",
     "gate_not", "gate_xor", "gate_vote", "gate_house",
 ]
 from .illustrate import illustrate

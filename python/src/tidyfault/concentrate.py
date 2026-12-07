@@ -9,7 +9,7 @@ from __future__ import annotations
 import warnings
 
 from .formulate import r_sort
-from .normal_form import TidyfaultMessage, as_and_or, drop_contradictions
+from .normal_form import TidyfaultMessage, TidyfaultSwitch, as_and_or, drop_contradictions
 from .cutsets_bottomup import TooManySets, cutsets_bottomup, cutsets_dd
 from .mocus import _mocus
 from ._options import options
@@ -82,7 +82,7 @@ def _auto(data, max_order):
             f"This tree is too large for the default method (a gate passed {budget:,.0f} "
             "candidate cut sets), so the minimal cut sets were found with a binary "
             "decision diagram. The list is the same. Choose with `method`.",
-            TidyfaultMessage, stacklevel=4)
+            TidyfaultSwitch, stacklevel=4)
         return cutsets_dd(data, max_order)
 
 

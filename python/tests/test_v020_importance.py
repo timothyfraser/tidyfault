@@ -57,6 +57,6 @@ def test_event_table_and_errors(f, rates):
 def test_ci_columns_and_chunk_invariance(f, rates, monkeypatch):
     a = tf.quantify_importance(f, rates, time=8760, ci=True, n=40, seed=1)
     assert "rrw_lower" in a.columns and "birnbaum_upper" in a.columns
-    monkeypatch.setattr(_sim_engine, "CHUNK_ROWS", 50)
+    monkeypatch.setitem(tf.options, "chunk_rows", 50)
     b = tf.quantify_importance(f, rates, time=8760, ci=True, n=40, seed=1)
     pd.testing.assert_frame_equal(a, b)

@@ -264,3 +264,31 @@ def test_three_methods_match_r(name):
         options["switch_splits"] = old
     assert _texts(seen) == rec["m2"]
     assert np.allclose(got, _floats(rec["auto_budget0"]), rtol=0, atol=1e-12)
+
+
+def test_switch_message_class(monkeypatch):
+    import warnings
+    import tidyfault as tf
+    assert issubclass(tf.TidyfaultSwitch, tf.TidyfaultMessage)
+    monkeypatch.setitem(tf.options, "switch_splits", 0)
+    f = tf.formulate(tf.equate(SHARED, form="full"))
+    P = dict(zip(tf.formal_args(f), [0.1, 0.2, 0.3, 0.4]))
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        tf.quantify_prob(f, P)
+    sw = [x for x in w if issubclass(x.category, tf.TidyfaultSwitch)]
+    assert sw and all(issubclass(x.category, tf.TidyfaultMessage) for x in sw)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        warnings.filterwarnings("ignore", category=tf.TidyfaultSwitch)
+        tf.quantify_prob(f, P)
+    assert not [x for x in w if issubclass(x.category, tf.TidyfaultSwitch)]
+
+
+def test_max_splits_option_takes_effect(monkeypatch):
+    import tidyfault as tf
+    from tidyfault import _prob_direct
+    f = tf.formulate(tf.equate(SHARED, form="full"))
+    monkeypatch.setitem(tf.options, "max_splits", 0)
+    with pytest.raises(_prob_direct.TooManySplits):
+        _prob_direct.prob_direct(f, tf.formal_args(f), [[0.1, 0.2, 0.3, 0.4]])

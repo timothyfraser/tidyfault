@@ -23,9 +23,6 @@ from . import _dd
 from ._options import options
 from .formulate import Formula
 
-MAX_SPLITS = 200000
-
-
 class TooManySplits(Exception):
     """More splits were needed than the cap allows."""
 
@@ -227,7 +224,7 @@ def prob_direct(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
     """Probability per row of ``P`` (scenarios x events, columns in ``fargs``
     order), or None when ``f`` is not a formulate() formula. With ``engine="split"``
     (default) the formula is split on repeated events and TooManySplits is raised
-    past ``max_splits`` (default MAX_SPLITS); a compact function gives None. With
+    past ``max_splits`` (default ``options["max_splits"]``); a compact function gives None. With
     ``engine="table"`` a binary decision diagram is built, for compact functions
     too, and TooManyNodes is raised past ``max_nodes`` rows (default
     ``options["max_nodes"]``)."""
@@ -248,7 +245,7 @@ def prob_direct(f, fargs, P, max_splits=None, engine="split", max_nodes=None):
         tree = _parse(f._tree, {a: i for i, a in enumerate(fargs)})
         if tree is None:
             return None
-        state = {"splits": 0, "max_splits": MAX_SPLITS if max_splits is None else max_splits, "cache": {}}
+        state = {"splits": 0, "max_splits": options["max_splits"] if max_splits is None else max_splits, "cache": {}}
         with np.errstate(invalid="ignore"):
             out = np.array(_prob(tree, P, state), dtype=float)
     out[np.isnan(P).any(axis=1)] = np.nan

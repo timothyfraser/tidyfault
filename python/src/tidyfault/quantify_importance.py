@@ -29,7 +29,7 @@ def _importance_measures(f, P, cols, events):
     blocks of rows."""
     n, m = P.shape[0], len(cols)
     conditions = 2 * m + 1
-    per = max(1, int(_sim_engine.CHUNK_ROWS // conditions))
+    per = max(1, int(_sim_engine.chunk_rows() // conditions))
     out = {name: np.full((n, m), np.nan) for name in MEASURES}
     for first in range(0, n, per):
         idx = np.arange(first, min(first + per, n))
