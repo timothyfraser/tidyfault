@@ -23,12 +23,19 @@ try:
     from . import _core
     _why = ""
 except ImportError as e:  # not built for this platform, or built wrongly
-    _core, _why = None, str(e)
+    _core = None
+    _why = ("the compiled engine is not available in this install. "
+            f"[original error: {e}]")
 
 if _core is not None and getattr(_core, "CORE_VERSION", None) != CORE_VERSION:
-    _why = (f"the compiled engines are version {getattr(_core, 'CORE_VERSION', None)!r}, "
-            f"but this tidyfault needs version {CORE_VERSION!r}")
+    _why = (f"the compiled engine in this install is version "
+            f"{getattr(_core, 'CORE_VERSION', None)!r}, "
+            f"but this tidyfault needs version {CORE_VERSION!r}.")
     _core = None
+
+_HOW = ("tidyfault is using its pure-Python engine instead. The answers are the "
+        "same, but large trees are slower. To get the compiled engine, install a "
+        "prebuilt wheel, or install a C++ compiler and reinstall tidyfault.")
 
 _told = False
 
@@ -44,10 +51,8 @@ def core():
             _told = True
             import warnings
             from .normal_form import TidyfaultMessage
-            warnings.warn(
-                f"tidyfault could not load its compiled engines ({_why}) and is using the "
-                "pure-Python engines, which give the same answers but are 5 to 50 times "
-                "slower on large trees.", TidyfaultMessage, stacklevel=2)
+            warnings.warn(f"tidyfault could not load its compiled engines: {_why} {_HOW}",
+                          TidyfaultMessage, stacklevel=2)
         return None
     return _core
 

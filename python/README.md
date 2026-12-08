@@ -26,6 +26,19 @@ at the top of `python/CMakeLists.txt`). Without one, pip installs the
 pure-Python engines, which give the same answers more slowly, and tidyfault says
 so once per session. Set `TIDYFAULT_PURE_PYTHON=1` to use them on purpose.
 
+### Which engine is running
+
+A prebuilt wheel includes the compiled engine and needs no compiler; a build
+from source, such as the install line above, gets it only when a C++ compiler is
+available. The package exposes no engine flag. Instead, when the compiled engine
+is missing, the first call that needs it emits a one-time `TidyfaultMessage`
+warning that tidyfault is using its pure-Python engine, with the original import
+error in brackets. No message means the compiled engine is in use.
+
+Seeded random draws in Python do not reproduce R's draws for the same seed,
+because the two random number generators differ; the summaries agree within
+Monte Carlo error.
+
 ```python
 import tidyfault as tf
 
