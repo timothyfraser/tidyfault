@@ -306,9 +306,11 @@ The answer does not depend on the method.
 | `concentrate()` | `method = "auto"` | the bottom-up search | one gate passes 100,000 candidate cut sets | binary decision diagram |
 
 On the 43 benchmark trees of the Aralia set, with a 60-second limit per
-tree, this finds the exact probability of 41 trees and counts the
-minimal cut sets of 39. Every answer equals the one from SCRAM, an
-open-source fault tree program.
+calculation, this finds the exact probability of 42 trees, counts the
+minimal cut sets of 39 and lists them all for 32. Where SCRAM, an
+open-source fault tree program, also answered, every answer agrees with
+it: cut-set counts exactly, probabilities to the six digits SCRAM
+prints.
 
 ### One example of each message
 

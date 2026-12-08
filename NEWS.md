@@ -34,7 +34,7 @@
 
 ## Large trees
 
-* tidyfault now moves to a large-tree method by itself when a tree is too large for the default one, and says so in one message (class `tidyfault_switch`, silenced like any message). It counts work, never seconds: terms of the equation, splits of the probability, candidate cut sets. A method you name is never replaced, and the answer does not depend on the method. The new limits are the options `tidyfault.switch_splits`, `tidyfault.switch_sets`, `tidyfault.max_nodes` and `tidyfault.draw_bytes`; the README and the core workflow vignette have a section "Large trees". On the 43 benchmark trees of the Aralia set, with a 60-second limit per tree, the exact probability is found on 41 and equals SCRAM's on every one.
+* tidyfault now moves to a large-tree method by itself when a tree is too large for the default one, and says so in one message (class `tidyfault_switch`, silenced like any message). It counts work, never seconds: terms of the equation, splits of the probability, candidate cut sets. A method you name is never replaced, and the answer does not depend on the method. The new limits are the options `tidyfault.switch_splits`, `tidyfault.switch_sets`, `tidyfault.max_nodes` and `tidyfault.draw_bytes`; the README and the core workflow vignette have a section "Large trees". On the 43 benchmark trees of the Aralia set, with a 60-second limit per calculation, the exact probability is found on 42 and agrees with SCRAM's on every tree where SCRAM also gives one.
 
 * `concentrate()` gains `method = "auto"` as its default: it runs the bottom-up search and, when a gate passes `tidyfault.switch_sets` (default 100,000) candidate cut sets, says so and finds the same cut sets with a binary decision diagram (a compact graph of the tree's logic with one yes/no question per basic event). `method = "bottomup"` is unchanged apart from a classed error.
 
@@ -54,6 +54,8 @@
 
 ## Other changes
 
+* `citation("tidyfault")` now gives the title of the article that describes tidyfault, in preparation for the Journal of Quality Technology.
+
 * `curate()` stops when an edge points to an `id` that is not in `nodes`, or when a gate has no inputs, instead of dropping the input silently.
 
 * `equate()` is much faster on large trees, and stops with a clear message when a tree's written-out equation would be impractically long.
@@ -66,7 +68,7 @@
 
 * The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`. Its `quantify_sim()` and `quantify_ci()` draw and evaluate simulations in blocks of rows, so one million simulated systems on a 122-event tree need about 240 MB, not 2.3 GB, with identical results for every seed.
 
-* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session. Two Python behaviours now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
+* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session, with how to get the compiled engines. Seeded random draws in Python do not reproduce R's draws for the same seed, because the two random number generators differ; the summaries agree within Monte Carlo error. Two Python behaviours now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
 
 # tidyfault 0.1.0
 
