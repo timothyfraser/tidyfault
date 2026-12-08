@@ -1,7 +1,7 @@
 bibentry(
   bibtype = "Manual",
   header = "To cite tidyfault in publications, please use:",
-  title = "tidyfault: Tidy Fault Tree Analysis",
+  title = "Tidy Fault Tree Analysis in R and Python: Visualization and Probabilistic Simulations with tidyfault",
   author = c(
     person("Timothy", "Fraser", email = "tmf77@cornell.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-4509-0244")),
@@ -12,6 +12,6 @@ bibentry(
   note = paste("R package version", meta$Version),
   url = "https://github.com/timothyfraser/tidyfault",
   footer = paste("An article describing tidyfault is in preparation for the",
-                 "Journal of Statistical Software; cite this entry for the software",
+                 "Journal of Quality Technology; cite this entry for the software",
                  "until it appears.")
 )
