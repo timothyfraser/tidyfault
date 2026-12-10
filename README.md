@@ -425,7 +425,7 @@ names the option.
 
 ## Credits and license
 
-- **Software:** [GPL-3](https://www.gnu.org/licenses/gpl-3.0.html) (full
+- **Software:** [GPL-3](https://CRAN.R-project.org/web/licenses/GPL-3) (full
   text in
   [LICENSE.md](https://github.com/timothyfraser/tidyfault/blob/main/LICENSE.md)).
   The documentation site is built with

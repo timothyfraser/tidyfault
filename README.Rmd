@@ -328,7 +328,7 @@ Every limit is an option. When a limit stops a function, its message names the o
 
 ## Credits and license
 
-- **Software:** [GPL-3](https://www.gnu.org/licenses/gpl-3.0.html) (full text in [LICENSE.md](https://github.com/timothyfraser/tidyfault/blob/main/LICENSE.md)). The documentation site is built with [pkgdown](https://pkgdown.r-lib.org/).
+- **Software:** [GPL-3](https://CRAN.R-project.org/web/licenses/GPL-3) (full text in [LICENSE.md](https://github.com/timothyfraser/tidyfault/blob/main/LICENSE.md)). The documentation site is built with [pkgdown](https://pkgdown.r-lib.org/).
 - **Images above:** Unsplash-hosted stock photos; see the [Unsplash License](https://unsplash.com/license). When redistributing or cropping, follow Unsplash attribution guidance.
 - **Favicons:** Generated with [RealFaviconGenerator](https://realfavicongenerator.net/) from the package logo.
 
