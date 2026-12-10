@@ -40,7 +40,7 @@
 
 * `concentrate()` gains `method = "bdd"`, which finds the minimal cut sets from a binary decision diagram of the tree and says how many there are when they are too many to list (`tidyfault.max_sets`, `tidyfault.max_nodes`).
 
-* `count_cutsets()` counts the minimal cut sets of a tree by size without listing them, as a tibble with columns `order` and `n`, so trees with billions of cut sets can be summarised in a fraction of a second.
+* `count_cutsets()` counts the minimal cut sets of a tree by size without listing them, as a tibble with columns `order` and `n`, so trees with billions of cut sets can be summarized in a fraction of a second.
 
 * `equate()` gains `form = c("auto", "full", "compact")`: above `tidyfault.max_terms` it now writes each repeated part once under its gate's name (a named character vector) instead of stopping, and `formulate()` reads that form; a tree with nothing used twice always gives the full string.
 
@@ -68,7 +68,7 @@
 
 * The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`. Its `quantify_sim()` and `quantify_ci()` draw and evaluate simulations in blocks of rows, so one million simulated systems on a 122-event tree need about 240 MB, not 2.3 GB, with identical results for every seed.
 
-* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session, with how to get the compiled engines. Seeded random draws in Python do not reproduce R's draws for the same seed, because the two random number generators differ; the summaries agree within Monte Carlo error. Two Python behaviours now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
+* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session, with how to get the compiled engines. Seeded random draws in Python do not reproduce R's draws for the same seed, because the two random number generators differ; the summaries agree within Monte Carlo error. Two Python behaviors now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
 
 # tidyfault 0.1.0
 
