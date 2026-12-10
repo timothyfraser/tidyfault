@@ -2,7 +2,9 @@
 
 A Python port of **tidyfault**, the R package for tidy fault tree analysis by
 Timothy Fraser and Jingyao Tong (GPL-3; <https://github.com/timothyfraser/tidyfault>).
-Pure Python (pandas, numpy, scipy, igraph and matplotlib), no compiled code of its own.
+It depends on pandas, numpy, scipy, igraph and matplotlib. Its engines are the same
+C++ code the R package uses, compiled into the prebuilt wheels; without them it uses
+pure-Python engines that give the same answers more slowly.
 Requires Python 3.10 or newer; `scipy` (1.10 or newer) supplies the life distributions.
 
 **Design rule: R is the reference.** Function names, argument names, column
@@ -12,6 +14,15 @@ Every ported function is tested against output produced by R itself
 (`python/tests/test_core.py`, `python/tests/test_mocus.py`).
 
 ## Install and import
+
+```
+pip install tidyfault
+```
+
+Prebuilt wheels cover CPython 3.10 to 3.14 on Linux x86_64, Windows x64 and
+macOS (Apple silicon and Intel), so no compiler is needed there.
+
+The development version installs from GitHub:
 
 ```
 pip install "git+https://github.com/timothyfraser/tidyfault#subdirectory=python"
@@ -29,7 +40,7 @@ so once per session. Set `TIDYFAULT_PURE_PYTHON=1` to use them on purpose.
 ### Which engine is running
 
 A prebuilt wheel includes the compiled engine and needs no compiler; a build
-from source, such as the install line above, gets it only when a C++ compiler is
+from source, such as the development-version line above, gets it only when a C++ compiler is
 available. The package exposes no engine flag. Instead, when the compiled engine
 is missing, the first call that needs it emits a one-time `TidyfaultMessage`
 warning that tidyfault is using its pure-Python engine, with the original import

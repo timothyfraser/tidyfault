@@ -1,7 +1,9 @@
 # Builds and tests the Python package's wheels with cibuildwheel: CPython 3.10
-# to 3.13 on Linux x86_64, Windows AMD64 and macOS arm64 and x86_64, plus one
-# wheel built from the sdist (proving the sdist carries src/core). Artifacts
-# only: nothing is published.
+# to 3.14 on Linux x86_64, Windows AMD64 and macOS arm64 and x86_64, plus one
+# wheel built from the sdist (proving the sdist carries src/core). Every build
+# uploads artifacts. Only a pushed v* tag also publishes: the sdist and the
+# wheels (not the wheel-from-sdist check) go to PyPI through trusted publishing,
+# in the final job. Pull requests, branches and manual runs publish nothing.
 #
 # Runs on non-draft pull requests that touch the engines or the Python package,
 # release tags, manual runs, and pushes to the release branch whose head commit
@@ -45,6 +47,8 @@ jobs:
           python -m pip install build
           python -m build --sdist python --outdir dist
           tar -tzf dist/*.tar.gz | grep -E "/core/common\.h$"
+      - name: Check the sdist metadata
+        run: pipx run twine check --strict dist/*
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
@@ -69,6 +73,9 @@ jobs:
         with:
           package-dir: python
           output-dir: wheelhouse
+      - name: Check the wheel metadata
+        shell: bash
+        run: pipx run twine check --strict wheelhouse/*.whl
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.os }}
@@ -95,3 +102,38 @@ jobs:
         with:
           name: wheel-from-sdist
           path: wheelhouse/*.whl
+
+  # Runs only on v* tags. Trusted publishing (OIDC), no tokens: the PyPI pending
+  # publisher is owner timothyfraser, repo tidyfault, workflow wheels.yaml,
+  # environment pypi. The wheel-from-sdist artifact is left out on purpose: its
+  # file name equals the Linux cp312 wheel's, and PyPI refuses duplicates.
+  publish:
+    name: publish to PyPI
+    needs: [sdist, wheels, wheel-from-sdist]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/tidyfault
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+      - name: The tag matches the package version
+        run: |
+          v=$(python3 -c "import tomllib; print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
+          echo "tag ${GITHUB_REF_NAME}, package ${v}"
+          test "${GITHUB_REF_NAME}" = "v${v}"
+      - run: ls -l dist && pipx run twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1

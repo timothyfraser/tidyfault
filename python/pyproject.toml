@@ -9,6 +9,29 @@ description = "Tidy fault tree analysis in Python: the twin of the tidyfault R p
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-only"
+keywords = [
+    "fault tree",
+    "reliability",
+    "risk",
+    "minimal cut sets",
+    "MOCUS",
+    "binary decision diagram",
+    "tidy data",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: C++",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 authors = [{ name = "Timothy Fraser" }, { name = "Jingyao Tong" }]
 dependencies = [
     "pandas>=2",
@@ -22,7 +45,11 @@ dependencies = [
 test = ["pytest"]
 
 [project.urls]
-Homepage = "https://github.com/timothyfraser/tidyfault"
+Homepage = "https://tidyfault.netlify.app"
+Documentation = "https://tidyfault.netlify.app"
+Source = "https://github.com/timothyfraser/tidyfault"
+Issues = "https://github.com/timothyfraser/tidyfault/issues"
+Changelog = "https://github.com/timothyfraser/tidyfault/blob/main/NEWS.md"
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
@@ -43,9 +70,9 @@ wheel.cmake = false
 wheel.py-api = "py3"
 
 [tool.cibuildwheel]
-# CPython 3.10 to 3.13 on Linux x86_64, Windows AMD64 and macOS (both chips);
+# CPython 3.10 to 3.14 on Linux x86_64, Windows AMD64 and macOS (both chips);
 # each wheel is tested with the package's own suite.
-build = "cp310-* cp311-* cp312-* cp313-*"
+build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
 skip = "*-win32 *-manylinux_i686 *-musllinux_*"
 test-extras = ["test"]
 test-command = "pytest {package}/tests -q"
