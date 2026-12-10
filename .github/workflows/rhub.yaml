@@ -11,7 +11,13 @@ run-name: >-
   ${{ github.event.inputs.id || format('Manual run by @{0}', github.triggering_actor) }}:
   ${{ github.event.inputs.name || github.event.inputs.config }}
 
+# tidyfault: workflow_dispatch only works once this file is on the default
+# branch, so a push to the release branch whose head commit message contains
+# [rhub] also runs it, with the sanitizer and compiler platforms CRAN checks
+# after acceptance.
 on:
+  push:
+    branches: ["claude/v0.2.0", "claude/v0.2.0-*"]
   workflow_dispatch:
     inputs:
       config:
@@ -30,6 +36,7 @@ on:
 jobs:
 
   setup:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rhub]')
     runs-on: ubuntu-latest
     outputs:
       containers: ${{ steps.rhub-setup.outputs.containers }}
@@ -39,7 +46,7 @@ jobs:
     # NO NEED TO CHECKOUT HERE
     - uses: r-hub/actions/setup@v1
       with:
-        config: ${{ github.event.inputs.config }}
+        config: ${{ github.event.inputs.config || 'clang-asan,clang-ubsan,gcc-asan,valgrind,gcc15,intel,nosuggests,donttest' }}
       id: rhub-setup
 
   linux-containers:
