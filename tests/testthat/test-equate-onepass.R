@@ -22,10 +22,10 @@ test_that("a chain of doubly shared gates is written once per gate", {
     set = c(" (G1) ", paste0(" (", g[-1], " * ", g[-1], ") "), " (A + B) "))
   elapsed = system.time(
     expect_error(equate(gates, form = "full"), "times (limit", fixed = TRUE))[["elapsed"]]
-  expect_lt(elapsed, 1)
+  expect_elapsed_below(elapsed, 1)
   elapsed = system.time(
     expect_message(eq <- equate(gates), class = "tidyfault_switch"))[["elapsed"]]
-  expect_lt(elapsed, 1)
+  expect_elapsed_below(elapsed, 1)
   expect_length(eq, 30)
   expect_identical(names(eq)[2:30], paste0("G", 2:30))
   f = formulate(eq)
@@ -51,7 +51,7 @@ test_that("a 400-gate tree is written out quickly", {
     type = c("top", rep(c("and", "or"), length.out = n)),
     set = c(" (G1) ", paste0(" (E", seq_len(n - 1), " * ", g[-1], ") "), " (A + B) "))
   elapsed = system.time(eq <- equate(gates))[["elapsed"]]
-  expect_lt(elapsed, 0.5)
+  expect_elapsed_below(elapsed, 0.5)
   expect_match(eq, "A + B", fixed = TRUE)
 })
 

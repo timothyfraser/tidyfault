@@ -115,6 +115,7 @@ test_that("bad arguments say what to do", {
 })
 
 test_that("it stays fast on the IT security tree", {
+  skip_on_cran()
   f = it_security_f()
   rates = it_security_rates()
   expect_lt(system.time(quantify_importance(f, rates, time = 8760))[["elapsed"]], 1)

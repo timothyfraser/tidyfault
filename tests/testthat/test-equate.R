@@ -16,7 +16,7 @@ test_that("a gate named T does not match inside the basic event TO", {
 
   elapsed = system.time(eq <- equate(gates))[["elapsed"]]
 
-  expect_lt(elapsed, 1)
+  expect_elapsed_below(elapsed, 1)
   expect_identical(eq, " ( (TO + A + B) ) ")
 })
 
