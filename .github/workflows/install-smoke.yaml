@@ -1,5 +1,7 @@
 # Proof of the README install lines on a clean runner, from GitHub as a user
-# would. Weekly and on demand only: never on push or pull_request.
+# would, and of the published PyPI line (pip install tidyfault) on three
+# operating systems. Weekly and on demand only: never on push or pull_request.
+# A CRAN job (install.packages("tidyfault")) follows CRAN acceptance of 0.2.0.
 name: install-smoke
 
 on:
@@ -51,3 +53,25 @@ jobs:
         run: |
           pip install "git+https://github.com/timothyfraser/tidyfault#subdirectory=python"
           python -c "import tidyfault as tf; r = tf.concentrate(tf.curate(tf.data.fakenodes, tf.data.fakeedges)); print(r); assert list(r) == ['B*C', 'A*B*D']"
+
+  PyPI:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    name: pip install tidyfault (PyPI)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # --only-binary=:all: refuses a source build, so a green run proves a
+      # wheel exists on PyPI for this OS and Python, which is what a user gets.
+      - name: Install from PyPI and run concentrate()
+        shell: bash
+        run: |
+          python -m pip install --only-binary=:all: tidyfault
+          python -W error::UserWarning -c "import tidyfault as tf; r = tf.concentrate(tf.curate(tf.data.fakenodes, tf.data.fakeedges)); print(r); assert list(r) == ['B*C', 'A*B*D']"
