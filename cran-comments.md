@@ -1,40 +1,33 @@
-## Submission
+## Resubmission
 
-This updates tidyfault from 0.1.0 (on CRAN since 2026-10-24) to 0.2.0. Trees
-can now hold NOT, XOR and voting gates and house events; event names no longer
-have to be R names; the top-event probability is exact; minimal cut sets are
-found bottom-up in C++ or, for very large trees, from a binary decision diagram;
-each basic event can have its own life distribution. NEWS.md lists every change.
+This is tidyfault 0.2.1, a patch to 0.2.0. It fixes the issue Prof Ripley
+reported on 2026-12-11 from the M1-SAN additional check (macOS arm64, R-devel
+built with UBSan), which printed in tests/testthat.Rout:
+
+    arithmetic.c:358:12: runtime error: signed integer overflow: 1073741824 * 4 cannot be represented in type 'int'
+
+The tests still passed. The line came from a test that multiplied integer
+columns on purpose (4^16 = 2^32) to show that an older evaluation path
+overflowed. That test now counts in doubles and checks that the count exceeds
+`.Machine$integer.max`. The fast path for functions not built by `formulate()`
+(`quantify_binary_fast()`) now also uses doubles. No test was removed, skipped
+or shortened; one test was added. The package's C++ code is not involved: the
+report is in R's own arithmetic, reached from R code in a test.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+0 errors | 0 warnings | 1 note
+
+* Days since last update: 0 (expected for a resubmission of a patch).
 
 ## Test environments
 
-All on the submitted tarball, 2026-12-10:
+All on the submitted tarball, 2026-12-11:
 
-* local: Windows 11 x64, R 4.5.2, `R CMD check --as-cran --run-donttest` with
-  `_R_CHECK_CRAN_INCOMING_REMOTE_=true` and `-Wall -Wextra -pedantic`:
-  Status: OK.
-* win-builder: R-devel (2026-12-09 r91045 ucrt): Status: OK.
-* win-builder: R-release 4.6.2 (2026-10-29 ucrt): Status: OK.
-* mac-builder: R 4.6.1 Patched (2026-07-27 r90311), aarch64-apple-darwin23:
-  Status: OK.
-* GitHub Actions (R-CMD-check run 48677150350): ubuntu-latest with R-devel,
-  R-release and R-oldrel-1; macos-latest and windows-latest with R-release:
-  all OK.
-* R-hub (run 48674974549): clang-asan, clang-ubsan, intel and donttest all
-  succeeded. Under valgrind the check gives Status: OK and the tests
-  "ERROR SUMMARY: 0 errors"; the only valgrind reports come from the plotting
-  examples and lie inside libpango, libfontconfig and libglib, not in
-  tidyfault's code.
-
-## Notes
-
-* The tests take under 3 minutes on win-builder (159 s on R-release, 164 s on
-  R-devel) and 41 s on mac-builder; on win-builder the examples take 15 s and
-  the vignettes 19 s at most.
+* local: Windows 11 x64, R 4.5.2, `R CMD check --as-cran` with
+  `_R_CHECK_CRAN_INCOMING_REMOTE_=true`: Status: OK apart from the note above.
+  The full local test suite gives [ FAIL 0 | WARN 0 | SKIP 1 | PASS 7211 ].
+* R-hub clang-ubsan and clang-asan: RUN_PENDING
 
 ## Reverse dependencies
 
