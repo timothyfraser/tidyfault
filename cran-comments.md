@@ -10,9 +10,17 @@ The tests still passed. The line came from a test that multiplied integer
 columns on purpose (4^16 = 2^32) to show that an older evaluation path
 overflowed. That test now counts in doubles and checks that the count exceeds
 `.Machine$integer.max`. The fast path for functions not built by `formulate()`
-(`quantify_binary_fast()`) now also uses doubles. No test was removed, skipped
-or shortened; one test was added. The package's C++ code is not involved: the
-report is in R's own arithmetic, reached from R code in a test.
+(`quantify_binary_fast()`) now also uses doubles. The package's C++ code is not
+involved: the report is in R's own arithmetic, reached from R code in a test.
+
+The release also fixes a problem no CRAN check showed: on R 4.3.3 on Linux, two
+tests that evaluate a chain of 500 gates stopped with "C stack usage is too
+close to the limit" at the default 8 MB stack. When evaluating a tree runs out
+of stack, the tree is now evaluated again with an explicit stack. Results are
+identical and ordinary trees are as fast as before.
+
+No test was removed, skipped or shortened; four tests were added, including one
+that forces the fallback with `options(expressions = 300)`.
 
 ## R CMD check results
 
