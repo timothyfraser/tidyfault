@@ -25,7 +25,10 @@ All on the submitted tarball, 2026-12-10:
   R-release and R-oldrel-1; macos-latest and windows-latest with R-release:
   all OK.
 * R-hub (run 48674974549): clang-asan, clang-ubsan, intel and donttest all
-  succeeded.
+  succeeded. Under valgrind the check gives Status: OK and the tests
+  "ERROR SUMMARY: 0 errors"; the only valgrind reports come from the plotting
+  examples and lie inside libpango, libfontconfig and libglib, not in
+  tidyfault's code.
 
 ## Notes
 
