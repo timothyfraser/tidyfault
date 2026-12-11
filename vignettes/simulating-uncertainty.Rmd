@@ -8,92 +8,175 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(comment = "#>", message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(
+  comment = "#>", message = FALSE, warning = FALSE,
+  fig.width = 7, fig.height = 4, fig.align = "center", dpi = 150
+)
 ```
 
-When point estimates of basic-event probabilities are uncertain, you can **simulate** rates or probabilities, evaluate the top event for each draw with [`quantify(..., prob = TRUE)`](https://tidyfault.netlify.app/reference/quantify.html), and summarize the resulting distribution. This follows the IT security workflow in the **tidyfault** paper.
+A fault tree has three places where chance can enter. **tidyfault** keeps them apart, so you can switch each one on or off and say which one you mean.
 
-## Model and bundled data
-
-- Use the IT security tree as in [quantify()-ing binary outcomes](https://tidyfault.netlify.app/articles/quantify-binary).
-- [`it_security_probs`](https://tidyfault.netlify.app/reference/it_security_probs.html) holds point estimates at $t = 10{,}000$ hours.
+| Layer | What is uncertain | Function | Default |
+|---|---|---|---|
+| 1 | The numbers: each event's rate or life is not known exactly | `quantify_ci()`, `quantify_when()`, `quantify_if()`, `quantify_sim()` | On, as a band of `cv = 0.2` around each number. `cv = 0` turns it off. |
+| 2 | When each event fails: the chance it has failed by `time` | the same functions | Always on. It is how the numbers become probabilities. |
+| 3 | What happens in one real system: each event has failed by `time`, or has not | `quantify_sim(binomial = TRUE)` | Off. |
 
 ```{r}
 library(tidyfault)
 library(dplyr)
-library(tidyr)
+library(ggplot2)
 
-data("it_security_nodes")
-data("it_security_edges")
-data("it_security_probs")
-
-f <- formulate(equate(curate(it_security_nodes, it_security_edges)))
+f = formulate(equate(curate(it_security_nodes, it_security_edges)))
 ```
 
----
+## The event table
 
-## Simulate uncertainty in failure rates
+Each basic event can follow its own life distribution. Give the numbers as an **event table**: one row per basic event, with four columns.
 
-Outline:
+- `event`: the event's name, as in `nodes`.
+- `dist`: `"exponential"`, `"weibull"`, `"gamma"`, `"lognormal"` or `"normal"`.
+- `p1` and `p2`: two numbers, whose meaning depends on `dist`.
 
-1. Convert each point probability at time $t$ to an exponential rate $\lambda = -\log(1-p)/t$.
-2. Perturb $\lambda$ with a normal draw using an illustrative coefficient of variation.
-3. Map back to $p(t)$ with `pexp()`.
-4. Call **`quantify()` once** on the full matrix of simulated probabilities (vectorized over rows).
+| `dist` | `p1` | `p2` | Probability of failing by `t` |
+|---|---|---|---|
+| `exponential` | failure rate | not used | `pexp(t, rate = p1)` |
+| `weibull` | characteristic life | shape | `pweibull(t, shape = p2, scale = p1)` |
+| `gamma` | rate | shape | `pgamma(t, shape = p2, rate = p1)` |
+| `lognormal` | median life | sigma | `plnorm(t, meanlog = log(p1), sdlog = p2)` |
+| `normal` | mean life | sigma | `pnorm(t, mean = p1, sd = p2)` |
+
+Numbers are in the units of `time`. Here the unit is hours. A table with one column per basic event still works, and means the exponential.
+
+The bundled `it_security_outcomes_rates` holds one failure rate per hour for each of the ten basic events of the IT security tree. One line turns it into an event table:
 
 ```{r}
-set.seed(7)
-t_horizon <- 10000
-cv <- 0.2
-n_draws <- 2500
+events = it_security_outcomes_rates %>%
+  transmute(event, dist = "exponential", p1 = lambda, p2 = NA_real_)
+head(events, 3)
+```
 
-batch_probs <- it_security_probs |>
-  pivot_longer(everything(), names_to = "event", values_to = "prob") |>
-  mutate(
-    lambda = -log(1 - prob) / t_horizon,
-    lambda_se = lambda * cv
-  ) |>
-  group_by(event) |>
-  reframe(
-    prob = pexp(
-      q = t_horizon,
-      rate = rnorm(n = n_draws, mean = lambda, sd = lambda_se)
-    ),
-    scenario = seq_len(n_draws)
-  ) |>
-  ungroup() |>
-  pivot_wider(id_cols = scenario, names_from = event, values_from = prob)
+## Layer 1: the numbers are uncertain
 
-event_cols <- setdiff(names(batch_probs), "scenario")
-sim_probs <- batch_probs
-sim_probs$outcome <- quantify(
-  f,
-  newdata = sim_probs[, event_cols, drop = FALSE],
-  prob = TRUE
+`quantify_ci()` draws each event's rate from a Normal distribution centered on the rate you gave, with a standard deviation of `cv` times that rate. It does this 1,000 times and reports the median top-event probability and the range that holds 90% of the draws. A draw below zero is set to zero.
+
+```{r}
+quantify_ci(f, events, time = 8760, seed = 1)
+```
+
+The band comes from `cv = 0.2`, which is an assumption: each rate may be off by about a fifth. It is not an interval estimated from data. With `cv = 0` the band closes and only the point estimate remains:
+
+```{r}
+quantify_ci(f, events, time = 8760, cv = 0)
+```
+
+Above `cv = 1/3`, the floor at zero starts to bias the mean, and the function warns.
+
+## Layer 2: events fail over time
+
+Many components wear out. Their chance of failing is small early on and then grows quickly. A Weibull distribution with shape above 1 describes this. Here we change one event, `MN` (no second login step), to a Weibull with a characteristic life of 30,000 hours and a shape of 3. The other nine stay exponential.
+
+```{r}
+events_wear = events
+i = events_wear$event == "MN"
+events_wear$dist[i] = "weibull"
+events_wear$p1[i] = 30000
+events_wear$p2[i] = 3
+
+quantify_ci(f, events_wear, time = c(8760, 43800), seed = 1)
+```
+
+One call can take many times, and `time` is a column of the answer.
+
+`quantify_when()` asks what-if questions over time. A fix of 0.1 on `MN` means that the event fails ten times more slowly. A multiplier multiplies a rate and divides a life, so here the characteristic life goes from 30,000 to 300,000 hours. Time itself is the same for every event.
+
+```{r}
+when = quantify_when(
+  f, events_wear,
+  `Fix MN` = c(MN = 0.1),
+  time = seq(0, 87600, by = 4380), n = 500, seed = 1
 )
 
-knitr::kable(head(sim_probs, 3), digits = 4)
+ggplot(when, aes(x = time / 8760, y = p_top, color = scenario, fill = scenario)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, color = NA) +
+  geom_line() +
+  labs(x = "Years", y = "Top-event probability", color = NULL, fill = NULL)
 ```
 
----
+The band is layer 1. It shows how far the numbers could be off.
 
-## Summarize the top-event distribution
+## Layer 3: one system at a time
+
+A probability says how likely failure is. Layer 3 acts it out. `quantify_sim(binomial = TRUE)` builds `n` simulated systems. Each event in each system gets one random number. The event has failed by `time` when that number falls below its probability of failing by `time`. The same number is used at every time, so an event that has failed stays failed. The tree's logic then says whether the top event has happened. The result has one row per system and time, with `top` as `TRUE` or `FALSE`.
 
 ```{r}
-sim_probs |>
-  summarize(
-    estimate = mean(outcome),
-    lower = quantile(outcome, 0.025),
-    upper = quantile(outcome, 0.975)
-  ) |>
-  knitr::kable(digits = 4)
+sims = quantify_sim(
+  f, events_wear, time = seq(0, 87600, by = 8760),
+  n = 10000, seed = 2, binomial = TRUE
+)
+head(sims, 3)
 ```
 
----
+Three counts answer three questions. All three come from the same table.
 
-## Interpretation
+**What share of systems has failed by each time?** The share estimates the top-event probability. Its standard error is $\sqrt{p(1-p)/n}$.
 
-- The interval reflects **propagation** of rate uncertainty through the Boolean structure, not sampling error from field data.
-- Tighten or widen the simulation by changing `cv`, `n_draws`, or the distributional assumption on $\lambda$.
+```{r}
+sims %>%
+  group_by(time) %>%
+  summarize(share = mean(top), se = sqrt(share * (1 - share) / n())) %>%
+  head(4)
+```
 
-For deterministic probability scenarios, see [quantify()-ing probabilities](https://tidyfault.netlify.app/articles/quantify-probabilities).
+**When does each system first fail?** Take the first time with `top = TRUE`. A system that does not fail in the window has no first failure and drops out.
+
+```{r}
+first = sims %>%
+  filter(top) %>%
+  group_by(sim) %>%
+  summarize(first_failure = min(time))
+
+summary(first$first_failure / 8760)
+```
+
+**How many failures per 100 systems?** Cut the systems into groups of 100 and count the failures in each, at one year.
+
+```{r}
+sims %>%
+  filter(time == 8760) %>%
+  mutate(group = (sim - 1) %/% 100) %>%
+  group_by(group) %>%
+  summarize(failures = sum(top)) %>%
+  count(failures)
+```
+
+Most groups of 100 see zero or one failure. The spread is chance, not a band on the probability.
+
+## Which events matter most?
+
+`quantify_importance()` ranks basic events at one time. Each measure answers a different question.
+
+| Measure | Question it answers |
+|---|---|
+| `birnbaum` | How much does the top-event probability change if this event's probability changes? |
+| `criticality` | Of all top-event probability, what share runs through this event failing? |
+| `fussell_vesely` | Of all top-event probability, what share comes from cut sets that contain this event? |
+| `raw` (risk achievement worth) | By what factor does the probability rise if this event has failed? |
+| `rrw` (risk reduction worth) | By what factor does the probability fall if this event never fails? |
+
+```{r}
+quantify_importance(f, events, time = 8760) %>% head(4)
+```
+
+Add `ci = TRUE` for an interval on each measure.
+
+## Limits
+
+- The default `cv` is an assumption, not an interval estimated from data.
+- Each event's uncertainty is drawn separately. If two rates come from the same source and are wrong together, the interval does not show it.
+- Events fail independently of each other.
+- Only the first parameter, `p1`, is uncertain. The shape of a Weibull stays fixed.
+- Count simulated systems. Never take percentiles of `top`: a column of `TRUE` and `FALSE` has none.
+- Counting cannot see rare events. A top-event probability of one in a million needs about 100 million systems for two digits. The exact probability stays the default answer.
+
+For probabilities with no uncertainty, see [quantify()-ing probabilities](https://tidyfault.netlify.app/articles/quantify-probabilities).

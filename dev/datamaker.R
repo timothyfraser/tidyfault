@@ -20,16 +20,16 @@ fakenodes = tribble(
   4,  "G3",  "or",
   5,  "G4",  "and",
   6,  "G5",  "or",
-  7,  "A",   "not",
+  7,  "A",   "basic",
   # Notice how event 'B' appears twice,
   # so it has a logical but differentiated `id` "8" and "9"?
-  8,  "B",   "not",
-  9,  "B",   "not",
-  10, "C",   "not",
-  11, "C",   "not",
-  12, "D",   "not") %>%
+  8,  "B",   "basic",
+  9,  "B",   "basic",
+  10, "C",   "basic",
+  11, "C",   "basic",
+  12, "D",   "basic") %>%
   # Classify 'type' as a factor, with specific levels
-  mutate(type = factor(type, levels = c("top", "and", "or", "not")))
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
 
 
 fakeedges = tribble(
@@ -56,12 +56,12 @@ ai_nodes = tribble(
   ~id, ~event, ~type,
   1,  "T",   "top",      # Top event: AI agent task failure
   2,  "G3",  "or",       # OR gate: API failure OR timeout OR rate limit
-  3,  "AF",  "not",      # API failure
-  4,  "TO",  "not",      # Timeout
-  5,  "RL",  "not",      # Rate limit
-  6,  "CWE", "not",       # Context window exceeded
+  3,  "AF",  "basic",      # API failure
+  4,  "TO",  "basic",      # Timeout
+  5,  "RL",  "basic",      # Rate limit
+  6,  "CWE", "basic",       # Context window exceeded
   7,  "G0",  "or") %>%   # OR gate under the top event: G3 OR context window exceeded
-  mutate(type = factor(type, levels = c("top", "and", "or", "not")))
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
 
 ai_edges = tribble(
   ~from, ~to,
@@ -86,15 +86,15 @@ security_nodes = tribble(
   2,  "G2",  "and",      # AND gate: Vulnerability exists AND exploit successful
   3,  "G3",  "or",       # OR gate: Phishing OR malware OR unauthorized access
   4,  "G4",  "and",      # AND gate: Weak password AND no 2FA
-  5,  "VE",  "not",      # Vulnerability exists
-  6,  "ES",  "not",      # Exploit successful
-  7,  "PH",  "not",      # Phishing
-  8,  "MW",  "not",      # Malware
-  9,  "UA",  "not",      # Unauthorized access
-  10, "WP",  "not",      # Weak password
-  11, "N2F", "not",       # No 2FA
+  5,  "VE",  "basic",      # Vulnerability exists
+  6,  "ES",  "basic",      # Exploit successful
+  7,  "PH",  "basic",      # Phishing
+  8,  "MW",  "basic",      # Malware
+  9,  "UA",  "basic",      # Unauthorized access
+  10, "WP",  "basic",      # Weak password
+  11, "N2F", "basic",       # No 2FA
   12, "G0",  "or") %>%   # OR gate under the top event: G2 OR G3 OR G4
-  mutate(type = factor(type, levels = c("top", "and", "or", "not")))
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
 
 security_edges = tribble(
   ~from, ~to,
@@ -126,16 +126,16 @@ db_nodes = tribble(
   3,  "G2",  "and",      # AND gate: Storage failure AND Backup failure
   4,  "G3",  "or",       # OR gate: Network failure OR Authentication failure
   5,  "G4",  "and",      # AND gate: Hardware failure AND Monitoring failure
-  6,  "DC",  "not",      # Data corruption
-  7,  "AF",  "not",      # Access failure
-  8,  "SF",  "not",      # Storage failure
-  9,  "BF",  "not",      # Backup failure
-  10, "NF",  "not",      # Network failure
-  11, "AUF", "not",      # Authentication failure
-  12, "HF",  "not",      # Hardware failure
-  13, "MF",  "not",       # Monitoring failure
+  6,  "DC",  "basic",      # Data corruption
+  7,  "AF",  "basic",      # Access failure
+  8,  "SF",  "basic",      # Storage failure
+  9,  "BF",  "basic",      # Backup failure
+  10, "NF",  "basic",      # Network failure
+  11, "AUF", "basic",      # Authentication failure
+  12, "HF",  "basic",      # Hardware failure
+  13, "MF",  "basic",       # Monitoring failure
   14, "G0",  "or") %>%   # OR gate under the top event: G1 OR G2 OR G3 OR G4
-  mutate(type = factor(type, levels = c("top", "and", "or", "not")))
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
 
 db_edges = tribble(
   ~from, ~to,
@@ -169,18 +169,18 @@ it_security_nodes = tribble(
   4,   "UE",   "and",   # Unpatched exploit: Attacker uses a known flaw that was not fixed.
   5,   "IE",   "and",   # Insider exfiltration: Someone inside sends data out.
   6,   "CC",   "or",    # Credentials compromised: Log-in details stolen or misused.
-  7,   "PC",   "not",   # Phishing credentials: Passwords obtained via fake email or link (phishing).
-  8,   "LR",   "not",   # Leaked or reused credentials: Passwords exposed in a breach or reused elsewhere.
-  9,   "MN",   "not",   # MFA not enforced: No second login step (e.g. code on phone) required.
-  10,  "PM",   "not",   # Privilege access misconfiguration: Admin-level access set up incorrectly.
-  11,  "VS",   "not",   # Vulnerable service: System has a known security hole.
-  12,  "PO",   "not",   # Patch overdue: Security updates not applied on time.
-  13,  "WB",   "not",   # WAF missing or bypassed: Web traffic filter missing or attacker got around it.
-  14,  "IM",   "not",   # Insider malicious or compromised: Employee did it on purpose or account was taken over.
-  15,  "DA",   "not",   # DLP absent: No controls to stop data from being copied or sent out.
-  16,  "EP",   "not"    # Excessive privileges: User had more access than needed for their job.
+  7,   "PC",   "basic",   # Phishing credentials: Passwords obtained via fake email or link (phishing).
+  8,   "LR",   "basic",   # Leaked or reused credentials: Passwords exposed in a breach or reused elsewhere.
+  9,   "MN",   "basic",   # MFA not enforced: No second login step (e.g. code on phone) required.
+  10,  "PM",   "basic",   # Privilege access misconfiguration: Admin-level access set up incorrectly.
+  11,  "VS",   "basic",   # Vulnerable service: System has a known security hole.
+  12,  "PO",   "basic",   # Patch overdue: Security updates not applied on time.
+  13,  "WB",   "basic",   # WAF missing or bypassed: Web traffic filter missing or attacker got around it.
+  14,  "IM",   "basic",   # Insider malicious or compromised: Employee did it on purpose or account was taken over.
+  15,  "DA",   "basic",   # DLP absent: No controls to stop data from being copied or sent out.
+  16,  "EP",   "basic"    # Excessive privileges: User had more access than needed for their job.
 ) %>%
-  mutate(type = factor(type, levels = c("top", "and", "or", "not")))
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
 
 it_security_edges = tribble(
   ~from, ~to,
@@ -200,6 +200,29 @@ it_security_edges = tribble(
   6,    7,
   6,    8
 )
+
+# Data breach fault tree (the two tables of the breach_nodes and breach_edges datasets)
+breach_nodes = tribble(
+  ~id, ~event, ~type,
+  1,  "Breach",       "top",
+  2,  "G1",           "or",
+  3,  "G2",           "and",
+  4,  "G3",           "or",
+  5,  "Phishing",     "basic",
+  6,  "Credential",   "basic",
+  7,  "Insider",      "basic",
+  8,  "Unauthorized", "basic") %>%
+  mutate(type = factor(type, levels = c("top", "and", "or", "basic")))
+
+breach_edges = tribble(
+  ~from, ~to,
+  1, 2,
+  2, 3,
+  2, 4,
+  3, 5,
+  3, 6,
+  4, 7,
+  4, 8)
 
 # AI Agent Failure - Outcome Datasets
 
@@ -379,6 +402,9 @@ use_data(db_edges, overwrite = TRUE)
 use_data(db_probs, overwrite = TRUE)
 use_data(db_outcomes_binary, overwrite = TRUE)
 use_data(db_outcomes_rates, overwrite = TRUE)
+# Save data breach datasets
+use_data(breach_nodes, overwrite = TRUE)
+use_data(breach_edges, overwrite = TRUE)
 # Save IT security (data exfiltration) datasets
 use_data(it_security_nodes, overwrite = TRUE)
 use_data(it_security_edges, overwrite = TRUE)

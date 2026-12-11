@@ -7,7 +7,7 @@
 gate(data, group = "id", gate = "type", size = 1, res = 50)
 }
 \arguments{
-\item{data}{(Required) data.frame of nodes with coordinates. Must include columns for \code{x} and \code{y} coordinates, and at least one row where the gate type is \code{"and"}, \code{"or"}, or \code{"top"}.}
+\item{data}{(Required) data.frame of nodes with coordinates. Must include columns for \code{x} and \code{y} coordinates, and at least one row where the gate type is \code{"and"}, \code{"or"}, \code{"top"}, \code{"not"}, \code{"xor"} or \code{"vote"}.}
 
 \item{group}{(Default = \code{"id"}) Character string naming the column in \code{data} that contains unique identifiers for grouping nodes. Default is \code{"id"}.}
 
@@ -38,7 +38,7 @@ The function is typically called internally by \code{illustrate()} but can be us
 nodes <- tibble::tibble(
   id = 1:3,
   event = c("T", "G1", "G2"),
-  type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "not")),
+  type = factor(c("top", "and", "or"), levels = c("top", "and", "or", "basic")),
   x = c(0, -1, 1),
   y = c(1, 0, 0)
 )

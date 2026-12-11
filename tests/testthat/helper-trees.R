@@ -4,7 +4,7 @@ minimal_or_top_tree <- function() {
   nodes <- tibble::tibble(
     id = 1:4,
     event = c("T", "G1", "A", "B"),
-    type = factor(c("top", "or", "not", "not"), levels = c("top", "and", "or", "not"))
+    type = factor(c("top", "or", "basic", "basic"), levels = c("top", "and", "or", "basic"))
   )
   edges <- tibble::tibble(
     from = c(1L, 2L, 2L),
@@ -76,11 +76,11 @@ absorb_reference <- function(products) {
 and_of_ors_tree <- function(n_or = 5L, per_or = 4L) {
   n_basic <- n_or * per_or
   event <- c("T", "G0", paste0("G", seq_len(n_or)), paste0("E", seq_len(n_basic)))
-  type <- c("top", "and", rep("or", n_or), rep("not", n_basic))
+  type <- c("top", "and", rep("or", n_or), rep("basic", n_basic))
   nodes <- tibble::tibble(
     id = seq_along(event),
     event = event,
-    type = factor(type, levels = c("top", "and", "or", "not"))
+    type = factor(type, levels = c("top", "and", "or", "basic"))
   )
   or_ids <- 2L + seq_len(n_or)
   basic_ids <- 2L + n_or + seq_len(n_basic)

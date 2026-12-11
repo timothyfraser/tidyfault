@@ -1,8 +1,74 @@
-# tidyfault (development version)
+# tidyfault 0.2.0
 
-* `concentrate()` is much faster on trees with many cut sets: duplicate and superset cut sets are now removed in compiled code using bit sets, so a tree with 1,024 minimal cut sets takes a fraction of a second instead of seconds, and trees with hundreds of thousands of MOCUS products now finish; the results are unchanged, and long runs can be interrupted.
+## Trees
 
-* `quantify()` with `prob = TRUE` (and so `quantify_if()`, `quantify_when()` and `quantify_ci()`) no longer builds the full truth table: it applies the tree's formula to the probability columns directly, AND as a product and OR as one minus the product of complements, and splits on any basic event that appears more than once, so the exact probability of a tree with hundreds of basic events takes a fraction of a second instead of running out of memory beyond about 22 events; the results are unchanged.
+* Basic events now have `type = "basic"`. The type `"not"` is now a NOT gate. Trees that use `"not"` for basic events, as 0.1.0 did, still work: a node typed `"not"` with no children is read as a basic event, with one message per session. The bundled trees use `"basic"`.
+
+* Event names no longer have to be R names: `A-1`, `Pump 1` and `2B` work like any other. Before, `A-1` was read as "A minus 1" and the event disappeared from the tree. Only names that hold a backtick or a `*`, start with `!`, or are `not`, `xor` or `vote` are refused.
+
+* New gate types: `"not"`, `"xor"` (exactly one of two inputs fails) and `"vote"` (at least `k` of the inputs fail, with `k` in a column of `nodes`). New house events, `"true"` and `"false"`, for a condition that is fixed on or off. They work in `curate()`, `equate()`, `formulate()`, `quantify()`, `concentrate()` and `plot()`.
+
+* Trees can be hundreds of gates deep. Before, `formulate()` failed at about 48 levels.
+
+## Cut sets
+
+* `concentrate()` gains `max_order`, which lists only the cut sets with at most that many events. Large trees can have millions of cut sets, nearly all of which need many failures at once.
+
+* `concentrate()` has a new method, `"bottomup"`, the first one tried by default. It returns the same cut sets in the same order and finishes on trees with shared gates and repeated events where the older methods could not. It also returns large results much faster: 100,000 cut sets take a fraction of a second.
+
+* `concentrate()` works on trees with NOT and XOR gates. A cut set can then hold a negated event, written `!A`, and a message says that a shorter list may exist.
+
+## Probability and uncertainty
+
+* `quantify()` with `prob = TRUE` solves trees with many repeated events in compiled code, without a truth table, and keeps its precision for very small probabilities. This also speeds up `quantify_ci()`, `quantify_if()` and `quantify_when()`.
+
+* `quantify_ci()` with probabilities and no `time` is deprecated. It still works, with one warning per session, and will be removed in a later release. Give failure rates, or an event table, and a `time`.
+
+* `quantify_ci()`, `quantify_if()` and `quantify_when()` accept an event table: one row per basic event, with columns `event`, `dist`, `p1` and `p2`. Each basic event can follow its own life distribution, `"exponential"`, `"weibull"`, `"gamma"`, `"lognormal"` or `"normal"`. A what-if multiplier or a cut multiplies a rate and divides a life, so a multiplier of 0.1 always means the event fails ten times more slowly.
+
+* `quantify_ci()`, `quantify_if()` and `quantify_when()` use far less memory on large runs, and warn when `cv` is above about 1/3, where the Normal draws start to go below zero.
+
+* `quantify_importance()` is new. It ranks basic events by the Birnbaum, criticality and Fussell-Vesely measures, risk achievement worth and risk reduction worth, with optional uncertainty intervals.
+
+* `quantify_sim()` is new. It returns the simulated draws behind `quantify_ci()`. With `binomial = TRUE` it simulates systems in which each basic event has failed by each time or has not, so failures can be counted.
+
+## Large trees
+
+* tidyfault now moves to a large-tree method by itself when a tree is too large for the default one, and says so in one message (class `tidyfault_switch`, silenced like any message). It counts work, never seconds: terms of the equation, splits of the probability, candidate cut sets. A method you name is never replaced, and the answer does not depend on the method. The new limits are the options `tidyfault.switch_splits`, `tidyfault.switch_sets`, `tidyfault.max_nodes` and `tidyfault.draw_bytes`; the README and the core workflow vignette have a section "Large trees". On the 43 benchmark trees of the Aralia set, with a 60-second limit per calculation, the exact probability is found on 42 and agrees with SCRAM's on every tree where SCRAM also gives one.
+
+* `concentrate()` gains `method = "auto"` as its default: it runs the bottom-up search and, when a gate passes `tidyfault.switch_sets` (default 100,000) candidate cut sets, says so and finds the same cut sets with a binary decision diagram (a compact graph of the tree's logic with one yes/no question per basic event). `method = "bottomup"` is unchanged apart from a classed error.
+
+* `concentrate()` gains `method = "bdd"`, which finds the minimal cut sets from a binary decision diagram of the tree and says how many there are when they are too many to list (`tidyfault.max_sets`, `tidyfault.max_nodes`).
+
+* `count_cutsets()` counts the minimal cut sets of a tree by size without listing them, as a tibble with columns `order` and `n`, so trees with billions of cut sets can be summarized in a fraction of a second.
+
+* `equate()` gains `form = c("auto", "full", "compact")`: above `tidyfault.max_terms` it now writes each repeated part once under its gate's name (a named character vector) instead of stopping, and `formulate()` reads that form; a tree with nothing used twice always gives the full string.
+
+* `quantify()` and `quantify_prob_fast()` get `method = c("auto", "pivotal", "bdd")`: `"auto"` keeps pivotal decomposition and, for a very large tree or a compact equation, switches to a binary decision diagram with one message (`tidyfault.switch_splits`, `tidyfault.max_nodes`). They also read formulas written as a block of named parts (`{ G3 <- (C * D); ((G3 + A) * (G3 + B)) }`).
+
+* `quantify()` with `fast = FALSE` and 0/1 inputs counts failures in doubles, not integers, so a large tree no longer gives `NA` with integer-overflow warnings (a 323-event tree gave `NA` where `fast = TRUE` gave `TRUE`).
+
+* `quantify_binary_fast()` evaluates the functions from `formulate()` with `TRUE`/`FALSE`, so large trees no longer give `NA` from integer overflow.
+
+* `quantify_sim(binomial = TRUE)` with a very large number of systems times events (`tidyfault.draw_bytes`, default 256 MB) draws one event at a time and keeps one byte per system and event, giving the same results and random state with far less memory.
+
+## Other changes
+
+* `citation("tidyfault")` now gives the title of the article that describes tidyfault, in preparation for the Journal of Quality Technology.
+
+* `curate()` stops when an edge points to an `id` that is not in `nodes`, or when a gate has no inputs, instead of dropping the input silently.
+
+* `equate()` is much faster on large trees, and stops with a clear message when a tree's written-out equation would be impractically long.
+
+* `gate_house()`, `gate_not()`, `gate_vote()` and `gate_xor()` are new shape functions for `plot()`.
+
+* `quantify_if()` keeps the order of `events` when two what-ifs give exactly the same result, as its help page says.
+
+* `tabulate()` takes the same methods as `concentrate()`.
+
+* The Python twin has all of the above, with the same names, arguments and results. It now needs `scipy`. Its `quantify_sim()` and `quantify_ci()` draw and evaluate simulations in blocks of rows, so one million simulated systems on a 122-event tree need about 240 MB, not 2.3 GB, with identical results for every seed.
+
+* The Python twin now runs the same compiled engines as R for cut sets (`concentrate()`, `count_cutsets()`) and exact probabilities (`quantify()` and the functions built on it), from the same C++ source. Installing it from source needs a C++ compiler; without one, pip installs the pure-Python engines, which give the same answers more slowly, and the package says so once per session, with how to get the compiled engines. Seeded random draws in Python do not reproduce R's draws for the same seed, because the two random number generators differ; the summaries agree within Monte Carlo error. Two Python behaviors now match R: the point where `method = "auto"` moves from pivotal decomposition to a decision diagram, and `method = "pivotal"` on an equation in compact form, which is now solved instead of handed to the truth table. Ctrl+C stops a long call. Set the environment variable `TIDYFAULT_PURE_PYTHON=1` to use the pure-Python engines.
 
 # tidyfault 0.1.0
 

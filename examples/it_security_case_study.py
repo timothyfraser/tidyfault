@@ -53,7 +53,7 @@ component_b = "PO"  # security updates applied late (patch on time)
 # 1. The fault tree ###########################################################
 
 # Two tidy tables describe the whole system.
-# nodes: one row per event or gate (type = "top", "and", "or", or "not" for a
+# nodes: one row per event or gate (type = "top", "and", "or", or "basic" for a
 #        basic event). edges: one row per link, parent (from) -> child (to).
 nodes = tf.data.load_data("it_security_nodes")
 edges = tf.data.load_data("it_security_edges")

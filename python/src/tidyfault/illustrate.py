@@ -214,6 +214,9 @@ def _layout_nodes(nodes, edges, node_key, layout):
     return out
 
 
+from .tree import as_tree  # noqa: E402
+
+
 def illustrate(nodes, edges, type="nodes", node_key="id", layout="tree", size=0.25,
                scale_size=False, res=50):
     """Lay a fault tree out for drawing, like R ``tidyfault::illustrate()``.
@@ -240,6 +243,7 @@ def illustrate(nodes, edges, type="nodes", node_key="id", layout="tree", size=0.
     """
     if type not in _TYPES:
         raise ValueError(f"illustrate(): 'type' should be one of {', '.join(map(repr, _TYPES))}; got {type!r}")
+    nodes = as_tree(nodes, edges)
     gnodes = _layout_nodes(nodes, edges, node_key, layout)
     if type == "nodes":
         return gnodes

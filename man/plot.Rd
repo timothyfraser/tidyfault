@@ -8,7 +8,7 @@
 \method{plot}{tidyfault_tree}(
   x,
   type_col = "type",
-  gate_types = c("and", "or", "top"),
+  gate_types = c("and", "or", "top", "not", "xor", "vote"),
   edge_linewidth = 1,
   gate_linewidth = 0.8,
   gate_alpha = 1,
@@ -33,11 +33,13 @@
 \code{edges}, and \code{gates}.}
 
 \item{type_col}{Character. Name of the column in \code{x$nodes} that holds
-node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"not"}).
+node type (e.g. \code{"top"}, \code{"and"}, \code{"or"}, \code{"basic"}).
 Default is \code{"type"}.}
 
 \item{gate_types}{Character vector. Node types that are drawn as gate
-polygons. Default is \code{c("and", "or", "top")}.}
+polygons. Default is \code{c("and", "or", "top", "not", "xor", "vote")}.
+House events (\code{"true"}, \code{"false"}) are always drawn as houses
+and the remaining types as circles.}
 
 \item{edge_linewidth}{Numeric. Line width for edges. Default \code{1}.}
 
@@ -64,7 +66,10 @@ outlines. Default \code{"black"}.}
 \item{gate_fill}{Named character vector of fill colors for gate types
 (\code{and}, \code{or}, \code{top}) and optionally \code{"basic event"} for
 leaf nodes. Default is \code{c(top = "#382a54", and = "#395d9c",
-or = "#3eb4ad", "basic event" = "#def5e5")}. If \code{NULL}, the viridis
+  or = "#3eb4ad", "basic event" = "#def5e5")}. Types missing from it get
+their default fill: \code{not = "#3488a6"}, \code{xor = "#84d9b1"},
+\code{vote = "#414081"}, \code{"true" = "#a8e1bc"},
+\code{"false" = "#26172a"} (all from the viridis \code{"G"} scale). If \code{NULL}, the viridis
 discrete palette is used instead.}
 
 \item{coord_fixed}{Logical. If \code{TRUE} (default), use equal aspect ratio so
@@ -100,8 +105,10 @@ dispatches to base R as usual.
 }
 \details{
 Builds a ggplot of the fault tree using the nodes, edges, and gate polygons
-returned by \code{\link{illustrate}}. Gate nodes (and, or, top) are drawn as
-polygons with outlines that follow their shape; other nodes (e.g. basic
+returned by \code{\link{illustrate}}. Gate nodes (and, or, top, not, xor, vote) are
+drawn as polygons with outlines that follow their shape (a voting gate is
+labeled with its \code{k/n}, read from a \code{k} column of \code{x$nodes});
+house events are drawn as houses; other nodes (e.g. basic
 events) are drawn as circle polygons in the same data coordinate system, so
 their size stays visually consistent relative to the gates. Nodes and gates
 are labeled using the \code{event} column from \code{x$nodes}.

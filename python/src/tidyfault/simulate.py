@@ -8,14 +8,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .tree import NODE_TYPES
 
 
 def _nodes(event, type_):
     return pd.DataFrame({
         "id": np.arange(1, len(event) + 1, dtype="int64"),
         "event": list(event),
-        "type": pd.Categorical(list(type_), categories=list(NODE_TYPES)),
+        "type": pd.Categorical(list(type_), categories=["top", "and", "or", "basic"]),
     })
 
 
@@ -48,7 +47,7 @@ def simulate(n_gates=3, n_basic=8, p_range=(0.01, 0.2), seed=None):
     n_eff = min(n_gates, n_basic // 2)
     if n_eff < 1:   # degenerate: top -> G0 (OR) -> the basic events
         root = n_basic + 2
-        nodes = _nodes(["T"] + basic_events + ["G0"], ["top"] + ["not"] * n_basic + ["or"])
+        nodes = _nodes(["T"] + basic_events + ["G0"], ["top"] + ["basic"] * n_basic + ["or"])
         edges = pd.DataFrame({"from": np.concatenate([[1], np.full(n_basic, root)]).astype("int64"),
                               "to": np.concatenate([[root], np.arange(2, n_basic + 2)]).astype("int64")})
     else:
@@ -56,7 +55,7 @@ def simulate(n_gates=3, n_basic=8, p_range=(0.01, 0.2), seed=None):
         add_root = n_eff > 1
         nodes = _nodes(["T"] + [f"G{i}" for i in range(1, n_eff + 1)] + basic_events
                        + (["G0"] if add_root else []),
-                       ["top"] + gate_types + ["not"] * n_basic + (["or"] if add_root else []))
+                       ["top"] + gate_types + ["basic"] * n_basic + (["or"] if add_root else []))
         gate_ids = np.arange(2, n_eff + 2)
         basic_ids = np.arange(n_eff + 2, n_eff + 2 + n_basic)
         assignment = np.repeat(np.arange(n_eff), 2)             # two basic events per gate

@@ -1,34 +1,84 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["scikit-build-core>=0.11", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "tidyfault"
-version = "0.1.0"
+version = "0.2.0"
 description = "Tidy fault tree analysis in Python: the twin of the tidyfault R package."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-only"
+keywords = [
+    "fault tree",
+    "reliability",
+    "risk",
+    "minimal cut sets",
+    "MOCUS",
+    "binary decision diagram",
+    "tidy data",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: C++",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 authors = [{ name = "Timothy Fraser" }, { name = "Jingyao Tong" }]
 dependencies = [
     "pandas>=2",
     "numpy>=1.26",
     "igraph>=0.11",
     "matplotlib>=3.8",
+    "scipy>=1.10",
 ]
 
 [project.optional-dependencies]
 test = ["pytest"]
 
 [project.urls]
-Homepage = "https://github.com/timothyfraser/tidyfault"
+Homepage = "https://tidyfault.netlify.app"
+Documentation = "https://tidyfault.netlify.app"
+Source = "https://github.com/timothyfraser/tidyfault"
+Issues = "https://github.com/timothyfraser/tidyfault/issues"
+Changelog = "https://github.com/timothyfraser/tidyfault/blob/main/NEWS.md"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/tidyfault"]
-# data/*.csv sit inside the package directory, so the wheel includes them.
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.packages = ["src/tidyfault"]           # data/*.csv inside the package travel with it, as today
+sdist.include = ["core/*.h", "tests", "README.md"]
+sdist.force-include = { "../src/core" = "core" }   # the sdist carries the core headers
 
-[tool.hatch.build.targets.sdist]
-include = ["src/tidyfault", "tests", "README.md", "pyproject.toml"]
+# No compiler (a source install anywhere): retry as a pure-Python wheel.
+[[tool.scikit-build.overrides]]
+if.failed = true
+wheel.cmake = false
+wheel.py-api = "py3"
+
+# The website's Pyodide wheel: pure Python on purpose.
+[[tool.scikit-build.overrides]]
+if.env.TIDYFAULT_PURE_WHEEL = true
+wheel.cmake = false
+wheel.py-api = "py3"
+
+[tool.cibuildwheel]
+# CPython 3.10 to 3.14 on Linux x86_64, Windows AMD64 and macOS (both chips);
+# each wheel is tested with the package's own suite.
+build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_*"
+test-extras = ["test"]
+test-command = "pytest {package}/tests -q"
+
+[tool.cibuildwheel.macos]
+archs = ["arm64", "x86_64"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -7,8 +7,8 @@ test_that("a gate named T does not match inside the basic event TO", {
     id = 1:5,
     event = c("T", "G", "TO", "A", "B"),
     type = factor(
-      c("top", "or", "not", "not", "not"),
-      levels = c("top", "and", "or", "not")
+      c("top", "or", "basic", "basic", "basic"),
+      levels = c("top", "and", "or", "basic")
     )
   )
   edges = tibble::tibble(from = c(1L, 2L, 2L, 2L), to = c(2L, 3L, 4L, 5L))
@@ -16,7 +16,7 @@ test_that("a gate named T does not match inside the basic event TO", {
 
   elapsed = system.time(eq <- equate(gates))[["elapsed"]]
 
-  expect_lt(elapsed, 1)
+  expect_elapsed_below(elapsed, 1)
   expect_identical(eq, " ( (TO + A + B) ) ")
 })
 
@@ -61,7 +61,7 @@ test_that("a gate name does not match inside a dotted event name", {
   nodes <- tibble::tibble(
     id = 1:4,
     event = c("T", "X", "X.1", "B"),
-    type = factor(c("top", "or", "not", "not"), levels = c("top", "and", "or", "not"))
+    type = factor(c("top", "or", "basic", "basic"), levels = c("top", "and", "or", "basic"))
   )
   edges <- tibble::tibble(from = c(1L, 2L, 2L), to = c(2L, 3L, 4L))
   eq <- equate(curate(nodes, edges))

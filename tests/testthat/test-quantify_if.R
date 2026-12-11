@@ -69,3 +69,10 @@ test_that("quantify_if(ci = TRUE) adds an interval from quantify_ci()", {
   expect_error(quantify_if(f, rates, time = 8760, ci = NA), "TRUE or FALSE")
   expect_error(quantify_if(f, rates, time = 8760, ci = TRUE, level = 1), "level")
 })
+
+test_that("quantify_if() keeps the order of `events` when what-ifs tie exactly", {
+  f = it_security_f()
+  # PO, VS and WB make one cut set: removing any of them gives the same result
+  for (ev in list(c("PO", "VS", "WB"), c("WB", "PO", "VS")))
+    expect_identical(quantify_if(f, it_security_probs, cut = 1, events = ev)$event, ev)
+})

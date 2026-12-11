@@ -4,7 +4,12 @@
 \alias{quantify_prob_fast}
 \title{Top-event probability in one vectorized pass}
 \usage{
-quantify_prob_fast(f, newdata, truth_table = NULL)
+quantify_prob_fast(
+  f,
+  newdata,
+  truth_table = NULL,
+  method = c("auto", "pivotal", "bdd")
+)
 }
 \arguments{
 \item{f}{(Required) Function outputted by \code{formulate()}, with one argument
@@ -15,6 +20,15 @@ single vector/list, or a data frame/matrix with one row per scenario.}
 
 \item{truth_table}{(Optional) Data frame with one column per basic event and
 an \code{outcome} column. If \code{NULL}, computed via \code{calculate(f)}.}
+
+\item{method}{(Optional) How the exact probability is found. \code{"auto"}
+(default) uses pivotal decomposition, and switches to a binary decision
+diagram, with one message, when the tree needs more than
+\code{getOption("tidyfault.switch_splits", 5000)} splits or its equation
+is in compact form. \code{"pivotal"} always uses pivotal decomposition and
+stops at \code{tidyfault.max_splits} splits. \code{"bdd"} always uses a
+binary decision diagram, limited by \code{tidyfault.max_nodes} rows. The
+answer is the same by every method.}
 }
 \value{
 Numeric vector of top-event failure probabilities (length 1 for a
@@ -28,8 +42,9 @@ Computes the exact top-event failure probability, the same value as
 When \code{truth_table} is \code{NULL} and \code{f} comes from
 \code{formulate()}, the probability is computed from the tree's formula
 itself, on whole columns of probabilities: an AND gate multiplies its
-inputs' probabilities and an OR gate is one minus the product of their
-complements. That is exact when no basic event appears twice. When a basic
+inputs' probabilities, an OR gate is one minus the product of their
+complements, and NOT, XOR and voting gates have their own rules. That is
+exact when no basic event appears twice. When a basic
 event appears more than once, the formula is split on it: the probability
 is \code{p} times the probability with that event failed plus \code{1 - p}
 times the probability with it working, and each half is simplified and
@@ -37,7 +52,7 @@ computed the same way. No truth table is built, so trees with hundreds of
 basic events take a fraction of a second. If the formula is not one that
 \code{formulate()} writes, or a \code{truth_table} is supplied, the
 failing rows of the truth table are summed in compiled code instead. A tree
-with so many repeated events that more than 200,000 splits are needed falls
+with so many repeated events that more than 2,000,000 splits are needed falls
 back to the truth table when it has 20 basic events or fewer, and stops with
 an error otherwise.
 }
@@ -48,6 +63,7 @@ f <- formulate(equate(curate(db_nodes, db_edges)))
 # One named probability per basic event, in the order f expects
 probs <- stats::setNames(db_outcomes_prob$probability, db_outcomes_prob$event)
 quantify_prob_fast(f, probs[methods::formalArgs(f)])
+quantify_prob_fast(f, probs[methods::formalArgs(f)], method = "bdd")
 
 }
 \keyword{fault}

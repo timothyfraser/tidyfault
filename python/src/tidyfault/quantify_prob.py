@@ -12,7 +12,9 @@ import pandas as pd
 
 from . import _prob_direct
 from .calculate import calculate
-from .formulate import formal_args
+from ._options import options
+from .formulate import Formula, formal_args
+from .normal_form import TidyfaultSwitch
 
 
 def _row_probs(tt_mat, P):
@@ -28,28 +30,72 @@ def _check_tt(truth_table, fargs):
     return cols
 
 
-def _direct(f, fargs, P):
-    """Formula-based probabilities (one per row of P), or None to use the truth
-    table. Past the split cap: truth table at 20 events or fewer, else an error."""
+def _switch(text):
+    warnings.warn(text, TidyfaultSwitch, stacklevel=4)
+
+
+def _pivotal(f, fargs, P, max_splits=None):
     try:
-        return _prob_direct.prob_direct(f, fargs, P)
+        return _prob_direct.prob_direct(f, fargs, P, max_splits=max_splits)
     except _prob_direct.TooManySplits:
-        if len(fargs) > 20:
+        if max_splits is None and len(fargs) > 20:
             raise ValueError(
                 "The tree has too many repeated basic events for the exact probability method: "
-                f"more than {_prob_direct.MAX_SPLITS} splits were needed for its {len(fargs)} basic "
+                f"more than {int(options['max_splits']):,} splits were needed for its {len(fargs)} basic "
                 f"events, and the truth table would need 2^{len(fargs)} rows.") from None
-        return None
+        raise
 
 
-def quantify_prob(f, newdata, truth_table=None):
+def _diagram(f, fargs, P):
+    try:
+        return _prob_direct.prob_direct(f, fargs, P, engine="table")
+    except _prob_direct.TooManyNodes:
+        if len(fargs) <= 20:
+            return None
+        raise ValueError(
+            "The decision diagram of this tree passed "
+            f"{int(options['max_nodes']):,} rows. Raise the limit with "
+            "tidyfault._options.options['max_nodes'] = ....") from None
+
+
+def _direct(f, fargs, P, method="auto"):
+    """Formula-based probabilities (one per row of P), or None to use the truth
+    table. "pivotal" never switches; "bdd" always uses the diagram; "auto" starts
+    with pivotal decomposition and switches, with one message, for a compact
+    function or past ``options["switch_splits"]`` splits."""
+    if method == "bdd":
+        return _diagram(f, fargs, P)
+    if method == "pivotal":
+        try:
+            return _pivotal(f, fargs, P)
+        except _prob_direct.TooManySplits:
+            return None
+    if isinstance(f, Formula) and f.parts:
+        _switch("The equation of this tree is in compact form (a very large tree), so the "
+                "exact probability was found with a binary decision diagram. The answer is "
+                "the same. Choose with `method`.")
+        return _diagram(f, fargs, P)
+    budget = options["switch_splits"]
+    try:
+        return _prob_direct.prob_direct(f, fargs, P, max_splits=budget)
+    except _prob_direct.TooManySplits:
+        _switch("This tree is too large for the default method (pivotal decomposition passed "
+                f"{int(budget):,} splits), so the exact probability was found with a binary "
+                "decision diagram. The answer is the same. Choose with `method`.")
+        return _diagram(f, fargs, P)
+
+
+def quantify_prob(f, newdata, truth_table=None, method="auto"):
     """Probability that the top event occurs.
 
     ``newdata`` is one scenario (dict / Series / list in ``formal_args(f)`` order /
     one-row DataFrame) -> returns a float; or several (DataFrame with one row per
     scenario and a column per event) -> returns a numpy array, one value per row.
-    Pass ``truth_table`` (from calculate()) to skip recomputing it.
+    Pass ``truth_table`` (from calculate()) to skip recomputing it. ``method`` is
+    "auto", "pivotal" or "bdd" as in quantify(); the answer is the same.
     """
+    if method not in ("auto", "pivotal", "bdd"):
+        raise ValueError('method must be one of "auto", "pivotal" or "bdd".')
     fargs = formal_args(f)
     multi = isinstance(newdata, pd.DataFrame) and len(newdata) > 1
     if isinstance(newdata, np.ndarray) and newdata.ndim == 2:
@@ -78,7 +124,7 @@ def quantify_prob(f, newdata, truth_table=None):
         if ((p < 0) | (p > 1)).any():
             warnings.warn("Some newdata values are outside [0, 1]; result may not be a valid probability.")
         if truth_table is None:
-            direct = _direct(f, fargs, p.reindex(fargs).to_numpy(dtype=float)[None, :])
+            direct = _direct(f, fargs, p.reindex(fargs).to_numpy(dtype=float)[None, :], method)
             if direct is not None:
                 return float(direct[0])
             truth_table = calculate(f)
@@ -94,7 +140,7 @@ def quantify_prob(f, newdata, truth_table=None):
     if ((P < 0) | (P > 1)).any():
         warnings.warn("Some newdata values are outside [0, 1]; results may not be valid probabilities.")
     if truth_table is None:
-        direct = _direct(f, fargs, P)
+        direct = _direct(f, fargs, P, method)
         if direct is not None:
             return direct
         truth_table = calculate(f)

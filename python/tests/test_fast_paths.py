@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 import tidyfault as tf
-from tidyfault import _prob_direct
+from tidyfault import _options, _prob_direct
 from tidyfault.concentrate import _minimal
 from tidyfault.formulate import r_sort
 from tidyfault.mocus import _mocus
@@ -76,7 +76,7 @@ def _and_of_ors(n_gates, width):
         edges.append((2, gid))
         nid += 1
         for w in range(width):
-            nodes.append((nid, f"E{g:02d}_{w}", "not"))
+            nodes.append((nid, f"E{g:02d}_{w}", "basic"))
             edges.append((gid, nid))
             nid += 1
     return _tree(nodes, edges)
@@ -178,13 +178,13 @@ def test_missing_probability_gives_na_for_that_row_only():
 
 
 def test_split_cap_falls_back_to_truth_table_or_errors(monkeypatch):
-    monkeypatch.setattr(_prob_direct, "MAX_SPLITS", 0)
+    monkeypatch.setitem(_options.options, "max_splits", 0)
     f = tf.formulate("(A * B) + (A * C)")
     assert tf.quantify_prob(f, {"A": 0.5, "B": 0.5, "C": 0.5}) == pytest.approx(0.375)
     names = [f"E{i:02d}" for i in range(21)]
     big = tf.formulate(" + ".join(f"({a} * {names[0]})" for a in names[1:]) + f" + ({names[1]} * {names[2]})")
     with pytest.raises(ValueError, match="too many repeated basic events"):
-        tf.quantify_prob(big, {a: 0.1 for a in names})
+        tf.quantify_prob(big, {a: 0.1 for a in names}, method="pivotal")
 
 
 def test_unrecognised_function_uses_the_truth_table():

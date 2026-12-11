@@ -10,7 +10,10 @@
 #'   basic event.
 #' @param data (Required) One row of failure rates (events per hour, by
 #'   default), one column per basic event of \code{f}: a one-row data frame or
-#'   tibble, or a named numeric vector. Extra columns are ignored.
+#'   tibble, or a named numeric vector. Extra columns are ignored. Or an event
+#'   table, one row per basic event, with columns \code{event}, \code{dist},
+#'   \code{p1} and \code{p2}; see \code{\link{quantify_ci}} for the
+#'   distributions. An event table needs \code{time}, which here has a default.
 #' @param ... (Required) One or more named scenarios. Each is a named numeric
 #'   vector of multipliers, \code{c(event = factor)}, such as
 #'   \code{"Fix A only" = c(MN = 0.1)}. Events a scenario does not name keep
@@ -46,12 +49,18 @@
 #'       not failed by \code{time}.
 #'   }
 #'
-#' @details Multipliers are applied to the rates; each scenario's rates then
-#'   become probabilities of failing by each time, \code{pexp(time, rate)}, and
-#'   go through \code{quantify(f, prob = TRUE)} in one call. With
-#'   \code{ci = TRUE}, every scenario and every time shares the \emph{same}
-#'   random draws (common random numbers; see \code{\link{quantify_ci}}), so
-#'   the gaps between the scenarios come from the fixes, not from noise.
+#' @details A multiplier is a rate factor. For an exponential event it
+#'   multiplies the failure rate, as before. For a Weibull, lognormal or normal
+#'   event it divides the life by the same number, so a multiplier of 0.1 always
+#'   means the event fails ten times more slowly; a multiplier of 0 means it
+#'   never fails. Time is never changed. Each scenario's parameters then give a
+#'   probability of failing by each \code{time}, and the top event is evaluated
+#'   by \code{quantify(f, prob = TRUE)}. With \code{ci = TRUE}, every scenario
+#'   and every time shares the \emph{same} random draws (common random
+#'   numbers; see \code{\link{quantify_ci}}, which also describes the three
+#'   layers of uncertainty and their limits), so the gaps between the scenarios
+#'   come from the fixes, not from noise. Large runs are evaluated in blocks of
+#'   rows, which never changes the numbers.
 #'
 #' @seealso \code{\link{quantify_ci}} for the uncertainty draws,
 #'   \code{\link{quantify_if}} for one-at-a-time cuts,
@@ -98,20 +107,23 @@ quantify_when = function(f, data, ..., time = seq(0, 87600, by = 4380),
   if (!is.function(f))
     stop("`f` must be a function from formulate().", call. = FALSE)
   fargs = methods::formalArgs(f)
-  if (!is.data.frame(data) && !(is.numeric(data) && !is.null(names(data))))
-    stop("`data` must be a one-row data frame or a named numeric vector, ",
-         "one rate per basic event.", call. = FALSE)
-  missing = setdiff(fargs, names(data))
-  if (length(missing) > 0)
-    stop("`data` must have a column for every basic event of `f`. Missing: ",
-         paste(missing, collapse = ", "), ".", call. = FALSE)
-  # Keep data's column order (it fixes the order of the random draws); extra
-  # columns (an id, a label) are ignored.
-  values = one_row_values(data[names(data)[names(data) %in% fargs]],
-                          arg = "data", fun = "quantify_when")
-  if (any(values < 0))
-    stop("`data` values must be non-negative. Negative: ",
-         paste(names(values)[values < 0], collapse = ", "), ".", call. = FALSE)
+  table = is_event_table(data)
+  if (!table) {
+    if (!is.data.frame(data) && !(is.numeric(data) && !is.null(names(data))))
+      stop("`data` must be a one-row data frame or a named numeric vector, ",
+           "one rate per basic event.", call. = FALSE)
+    missing = setdiff(fargs, names(data))
+    if (length(missing) > 0)
+      stop("`data` must have a column for every basic event of `f`. Missing: ",
+           paste(missing, collapse = ", "), ".", call. = FALSE)
+    # Keep data's column order (it fixes the order of the random draws); extra
+    # columns (an id, a label) are ignored.
+    values = one_row_values(data[names(data)[names(data) %in% fargs]],
+                            arg = "data", fun = "quantify_when")
+    if (any(values < 0))
+      stop("`data` values must be non-negative. Negative: ",
+           paste(names(values)[values < 0], collapse = ", "), ".", call. = FALSE)
+  }
 
   if (!valid_times(time))
     stop("`time` must be one or more finite, non-negative numbers (hours, by default).",
@@ -119,17 +131,23 @@ quantify_when = function(f, data, ..., time = seq(0, 87600, by = 4380),
   if (!is.logical(ci) || length(ci) != 1 || is.na(ci))
     stop("`ci` must be TRUE or FALSE.", call. = FALSE)
 
-  scenarios = scenario_table(values, rlang::list2(...), baseline = baseline)
-  grid = scenarios[rep(seq_len(nrow(scenarios)), each = length(time)), , drop = FALSE]
-  grid$time = rep(as.numeric(time), times = nrow(scenarios))
+  if (table) {
+    # One row of multipliers per scenario; the engine applies them to each event.
+    spec = event_spec(f, data, time)
+    ones = stats::setNames(rep(1, length(spec$events)), spec$events)
+    scenarios = scenario_table(ones, rlang::list2(...), baseline = baseline)
+    spec = spec_scenarios(spec, mult = as.matrix(scenarios[spec$events]),
+                          scenario = scenarios$scenario)
+  } else {
+    scenarios = scenario_table(values, rlang::list2(...), baseline = baseline)
+    spec = event_spec(f, scenarios, time)
+  }
 
   if (ci) {
-    out = quantify_ci(f = f, data = grid, n = n, cv = cv, level = level, seed = seed)
+    check_ci_args(n = n, cv = cv, level = level, seed = seed)
+    out = run_draws(f, spec, n = n, cv = cv, seed = seed, summarise = TRUE, level = level)
   } else {
-    probs = as.matrix(grid[names(values)])
-    probs[] = stats::pexp(q = grid$time, rate = probs)
-    out = tibble::tibble(scenario = grid$scenario, time = grid$time,
-                         p_top = quantify(f = f, newdata = as.data.frame(probs), prob = TRUE))
+    out = tibble::tibble(spec$keys, p_top = spec_point(f, spec))
   }
   out$reliability = 1 - out$p_top
   out

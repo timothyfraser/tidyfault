@@ -41,3 +41,8 @@ def one_row_values(data, arg, fun):
     if bad:
         raise ValueError(f"`{arg}` values must be finite. Not finite: " + ", ".join(bad) + ".")
     return values
+
+
+def signif(x, digits):
+    """R's signif(): each number rounded to ``digits`` significant digits."""
+    return np.array([float(f"{v:.{digits - 1}e}") for v in np.asarray(x, dtype=float)])

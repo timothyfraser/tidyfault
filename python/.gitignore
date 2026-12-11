@@ -1,0 +1,7 @@
+/build/
+/dist/
+*.egg-info/
+/src/tidyfault/*.pyd
+/src/tidyfault/*.so
+__pycache__/
+/core/

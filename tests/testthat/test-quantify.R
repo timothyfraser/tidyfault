@@ -154,9 +154,47 @@ test_that("the split cap falls back on small trees and stops on large ones", {
 
   tr <- and_of_ors_tree(3L, 7L)
   f <- curate(tr$nodes, tr$edges) %>% equate() %>% formulate()
-  g <- eval(call("function", formals(f), call("*", body(f), as.name(formalArgs(f)[1L]))))
+  votes <- quote((X * Y) + (Y * Z) + (X * Z))
+  fm <- c(formals(f), alist(X = , Y = , Z = ))
+  g <- eval(call("function", as.pairlist(fm), call("*", body(f), votes)))
   expect_error(
-    quantify(g, rep(0.1, 21L), prob = TRUE),
+    quantify(g, rep(0.1, 24L), prob = TRUE, method = "pivotal"),
     "too many repeated basic events"
+  )
+})
+
+test_that("the truth table refuses trees with too many events", {
+  nms <- sprintf("E%02d", 1:40)
+  f <- function() NULL
+  formals(f) <- setNames(rep(list(quote(expr = )), 40), nms)
+  expect_error(calculate(f), "40 basic events", class = "tidyfault_too_many_rows")
+  expect_error(
+    quantify(f, newdata = rep(0.01, 40), prob = TRUE, fast = FALSE),
+    "fast = TRUE", class = "tidyfault_too_many_rows"
+  )
+})
+
+test_that("fast = FALSE gives 0/1 outcomes on trees whose failure count passes 2^31", {
+  # (A1 + B1) * ... * (A32 + B32) counts 2^32 ways to fail when every event fails
+  eq <- paste0("(A", 1:32, " + B", 1:32, ")", collapse = " * ")
+  f <- formulate(eq)
+  ones <- setNames(rep(1, 64), formalArgs(f))
+  expect_no_warning(out <- quantify(f, ones, fast = FALSE))
+  expect_identical(out, TRUE)
+  rows <- as.data.frame(as.list(ones))[c(1, 1), ]
+  rows[2, "A1"] <- 0
+  rows[2, "B1"] <- 0
+  expect_identical(quantify(f, rows, fast = FALSE), c(TRUE, FALSE))
+  expect_identical(quantify(f, rows, fast = FALSE), quantify(f, rows, fast = TRUE))
+})
+
+test_that("fast = FALSE still matches fast = TRUE on a small tree", {
+  data("fakenodes", package = "tidyfault")
+  data("fakeedges", package = "tidyfault")
+  f <- curate(fakenodes, fakeedges) |> equate() |> formulate()
+  p <- c(0.1, 0.2, 0.05, 0.15)
+  expect_equal(
+    quantify(f, p, prob = TRUE, fast = FALSE),
+    quantify(f, p, prob = TRUE, fast = TRUE)
   )
 })

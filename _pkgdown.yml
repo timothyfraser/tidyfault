@@ -68,6 +68,7 @@ articles:
       uncertainty.
     contents:
       - core-workflow
+      - gate-types
       - visualizing-fault-trees
       - quantify-binary
       - quantify-probabilities
@@ -81,6 +82,7 @@ reference:
       - formulate
       - calculate
       - concentrate
+      - count_cutsets
       - tabulate
       - mocus
       - mocus_r
@@ -98,8 +100,10 @@ reference:
     desc: Which fix buys the most, scenarios over time, and uncertainty intervals.
     contents:
       - quantify_if
+      - quantify_importance
       - quantify_when
       - quantify_ci
+      - quantify_sim
   - title: Example fault trees
     desc: Node and edge tables for the bundled example fault trees.
     contents:
@@ -141,4 +145,8 @@ reference:
       - gate_and
       - gate_or
       - gate_top
+      - gate_not
+      - gate_xor
+      - gate_vote
+      - gate_house
       - get_gate

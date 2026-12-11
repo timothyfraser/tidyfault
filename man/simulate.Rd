@@ -18,7 +18,7 @@ simulate(n_gates = 3L, n_basic = 8L, p_range = c(0.01, 0.2), seed = NULL)
 \value{
 A list with three components:
 \itemize{
-\item \code{nodes}: Data frame with columns \code{id}, \code{event}, and \code{type}. Contains one top event (type \code{"top"}), \code{n_gates_eff} internal gates (type \code{"and"} or \code{"or"}), and \code{n_basic} basic events (type \code{"not"}), plus, unless \code{n_gates_eff == 1}, the OR gate \code{G0} with the last id. The \code{type} column is a factor with levels \code{c("top", "and", "or", "not")}.
+\item \code{nodes}: Data frame with columns \code{id}, \code{event}, and \code{type}. Contains one top event (type \code{"top"}), \code{n_gates_eff} internal gates (type \code{"and"} or \code{"or"}), and \code{n_basic} basic events (type \code{"basic"}), plus, unless \code{n_gates_eff == 1}, the OR gate \code{G0} with the last id. The \code{type} column is a factor with levels \code{c("top", "and", "or", "basic")}.
 \item \code{edges}: Data frame with columns \code{from} and \code{to}, representing connections between nodes. The top event connects to its one gate (\code{G0}, which connects to all other gates, or the only gate \code{G1}), and gates connect to their assigned basic events.
 \item \code{prob}: Data frame with columns \code{event} and \code{probability}, containing probability values for each basic event, sampled uniformly from \code{p_range}.
 }

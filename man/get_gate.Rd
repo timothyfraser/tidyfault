@@ -11,7 +11,7 @@ get_gate(x, y, gate, size = 1, res = 50)
 
 \item{y}{(Required) Numeric value or vector representing the y coordinate(s) of the gate center in the layout.}
 
-\item{gate}{(Required) Character vector of gate type names. Must contain one or more of \code{"top"}, \code{"and"}, or \code{"or"}. If multiple values are provided, only the first unique value is used.}
+\item{gate}{(Required) Character vector of gate type names. Must contain one or more of \code{"top"}, \code{"and"}, \code{"or"}, \code{"not"}, \code{"xor"}, \code{"vote"} or \code{"house"}. If multiple values are provided, only the first unique value is used.}
 
 \item{size}{(Default = 1) Numeric value controlling the diameter of the gate polygon. The shape is scaled proportionally around the center point. Default is \code{1}.}
 
@@ -27,7 +27,7 @@ This function produces the gate polygons for a set of supplied gate types and th
 This function is a wrapper that selects and generates the appropriate gate shape based on the gate type:
 \itemize{
 \item Determines the gate type from the \code{gate} parameter (uses first unique value if multiple provided)
-\item Calls the appropriate shape-generating function: \code{gate_and()} for AND gates, \code{gate_or()} for OR gates, or \code{gate_top()} for top events
+\item Calls the appropriate shape-generating function: \code{gate_and()} for AND gates, \code{gate_or()} for OR gates, \code{gate_top()} for top events, \code{gate_not()}, \code{gate_xor()}, \code{gate_vote()} and \code{gate_house()} for the other types
 \item Scales and translates the base shape to match the specified \verb{(x, y)} coordinates and \code{size} parameter
 \item Returns coordinates ready for use with \code{geom_polygon()} in ggplot2
 }
@@ -39,7 +39,7 @@ head(get_gate(0, 0, gate = "and", size = 1, res = 10))
 
 }
 \seealso{
-\code{\link{gate_and}} for AND gate shape generation, \code{\link{gate_or}} for OR gate shape generation, \code{\link{gate_top}} for top event shape generation
+\code{\link{gate_and}} for AND gate shape generation, \code{\link{gate_or}} for OR gate shape generation, \code{\link{gate_top}} for top event shape generation, \code{\link{gate_not}}, \code{\link{gate_xor}}, \code{\link{gate_vote}} and \code{\link{gate_house}} for the other shapes
 }
 \keyword{fault}
 \keyword{gate}

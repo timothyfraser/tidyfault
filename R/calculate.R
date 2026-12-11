@@ -51,41 +51,24 @@
 
 calculate = function(f){
 
-  # Let's write a function to extract the truth table
-  
-  # Extract name of function object as text
-  fname = deparse(quote(f))
-  
-  
-  # Extract the names of our formal arguments from the function.
-  fargs = f %>% formalArgs() 
-  
-  # get basic usage of function with all its arguments
-  fusage = fargs %>% paste(., collapse = ", ") %>% 
-    paste(fname, "(", ., ")", sep = "")
-  
-  # Generate a grid of all possible binary inputs to the arguments
-  # eg. A = 1, B = 0, C = 1, etc.
-  fgrid = fargs %>%
-    # Paste them into one string, saying Argument1 = c(0,1), Argument2 = .... etc.
-    paste(., "= c(0, 1)", collapse = ", ") %>%
-    # Put this inside expand_grid()
-    paste("expand_grid(", ., ")", sep = "") %>%
-    # parse it into an expression
-    parse(text = .) %>%
-    # And evaluate the expression
-    eval()
-  
-  # Let's generate the truth table!
-  ftab = fgrid %>%
-    # Now calculate the outcome,
-    # having it run our function f using 
-    mutate(outcome = fusage %>% parse(text = .) %>% eval()) %>%
-    # Simplify the 'outcome' field into a binary,
-    # where if 1 means outcome >= 1 while 0 means any 0
-    mutate(outcome = as.numeric(outcome >= 1)) %>%
+  # The table has 2^n rows; R cannot index more than .Machine$integer.max
+  n_events = length(formalArgs(f))
+  if (n_events * log(2) >= log(.Machine$integer.max)) {
+    rlang::abort(paste0(
+      "This tree has ", n_events, " basic events, so its truth table would ",
+      "have 2^", n_events, " rows, more than R can hold (",
+      format(.Machine$integer.max, big.mark = ",", scientific = FALSE),
+      "). Use `fast = TRUE` in `quantify()`, which does not build a truth ",
+      "table."),
+      class = "tidyfault_too_many_rows")
+  }
+
+  # Every combination of 0 and 1, with one column per basic event
+  fgrid = rlang::inject(expand_grid(!!!rlang::rep_named(formalArgs(f), list(c(0, 1)))))
+
+  fgrid %>%
+    # Evaluate the function on whole columns; 1 or more is a failure
+    mutate(outcome = as.numeric(do.call(f, as.list(fgrid)) >= 1)) %>%
     # Arrange from top to bottom
     arrange(desc(outcome))
-  
-  return(ftab)
 }

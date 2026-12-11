@@ -17,7 +17,7 @@ This vignette covers:
 
 - Calling the boolean function from [`formulate()`](https://tidyfault.netlify.app/reference/formulate.html) directly.
 - Passing many scenarios as a data frame.
-- Generating random binary scenarios from event probabilities (IT security tree).
+- Simulating random binary scenarios with `quantify_sim()` (IT security tree).
 
 ## Setup: formulate the top event
 
@@ -68,24 +68,37 @@ mybinary
 
 ## Batch evaluation: IT security tree
 
-For larger batches, build a tibble of draws (one column per basic event), then call `quantify()` once. The example below uses [`it_security_probs`](https://tidyfault.netlify.app/reference/it_security_probs.html) as Bernoulli parameters and fixes the seed for reproducibility.
+For larger batches, simulate systems with [`quantify_sim()`](https://tidyfault.netlify.app/reference/quantify_sim.html). With `binomial = TRUE`, each simulated system draws, for every basic event, whether it has failed by `time`. The result has one row per system, and `top` says whether the top event occurred. The example below uses the bundled failure rates per hour, [`it_security_outcomes_rates`](https://tidyfault.netlify.app/reference/it_security_outcomes_rates.html), at one year (8,760 hours). It switches the uncertainty of the rates off with `cv = 0` and fixes the seed.
 
 ```{r}
 data("it_security_nodes")
 data("it_security_edges")
-data("it_security_probs")
+data("it_security_outcomes_rates")
 
 f_sec <- formulate(equate(curate(it_security_nodes, it_security_edges)))
 
-set.seed(123)
-n_binary <- 5000
-batch_binary <- it_security_probs |>
-  map(~ rbinom(n_binary, size = 1, prob = .x)) |>
-  as_tibble()
+events <- it_security_outcomes_rates |>
+  mutate(dist = "exponential", p1 = lambda)
+batch <- quantify_sim(
+  f_sec, events, time = 8760, n = 5000, cv = 0, seed = 123, binomial = TRUE
+)
+table(batch$top)
+mean(batch$top)
+```
 
-outcomes_batch <- quantify(f_sec, newdata = batch_binary)
-table(outcomes_batch)
-mean(outcomes_batch)
+The share of failed systems estimates the top-event probability. [Simulating uncertainty](https://tidyfault.netlify.app/articles/simulating-uncertainty) shows what else you can count.
+
+### What it does inside
+
+For each basic event, the function turns the rate into the probability of failing within the year, then draws 1 with that probability and 0 otherwise. It then evaluates the tree on the table of draws. You can do the same by hand:
+
+```{r}
+set.seed(123)
+p_year <- setNames(pexp(8760, rate = events$lambda), events$event)
+batch_binary <- p_year |>
+  map(~ rbinom(5000, size = 1, prob = .x)) |>
+  as_tibble()
+mean(quantify(f_sec, newdata = batch_binary))
 ```
 
 ### Why vectorize?

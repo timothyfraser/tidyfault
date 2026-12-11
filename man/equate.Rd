@@ -4,34 +4,40 @@
 \alias{equate}
 \title{Write the Boolean equation of the top event}
 \usage{
-equate(data)
+equate(data, form = c("auto", "full", "compact"))
 }
 \arguments{
 \item{data}{(Required) data.frame of N gates, containing columns for \code{gate}, \code{type}, and \code{set}. Outputted by \code{curate()}. Must have at least one row with \code{class == "top"} representing the top event.}
+
+\item{form}{(Optional) How to write the equation: \code{"auto"} (the default), \code{"full"} or \code{"compact"}. \code{"full"} writes every gate out in terms of basic events, and stops when the equation would mention more than \code{getOption("tidyfault.max_terms", 1e6)} basic events. \code{"compact"} writes each repeated part once, under its gate's name. \code{"auto"} is \code{"full"} up to that limit; above it, it is \code{"compact"} and tells you so.}
 }
 \value{
 A character string containing the complete boolean equation for the entire fault tree. The equation:
 \itemize{
 \item Uses \code{*} (multiplication) to represent AND operations
 \item Uses \code{+} (addition) to represent OR operations
+\item Uses \code{not(A)}, \code{xor(A, B)} and \code{vote(2, A, B, C)} for NOT, XOR and voting gates, and \code{1} or \code{0} for house events
+\item Writes event names that are not valid R names in backticks
 \item Contains only basic event names (no gate references)
 \item Is wrapped in parentheses to preserve order of operations
 \item Represents the top event's boolean logic in terms of all basic events
 }
 This equation can be passed directly to \code{formulate()} to create an executable function.
+
+The compact form is a character vector. Element 1 is the equation of the top event; each further element is the equation of one repeated part, meaning a gate that is reachable from the top event and used by two or more gates. The names of the vector are the names of the top event and of the parts. Inside an equation, a part appears as its name. Each part follows every equation that uses it. \code{cat(eq, sep = "\\n")} prints it and \code{tibble::enframe(eq)} makes it long data. A tree with no shared gate gives the full equation, as one unnamed string, in every form.
 }
 \description{
 This function extracts the equation for a fault tree from a \code{data.frame} of \code{gate}s and \code{set}s, outputted by \code{curate()}.
 }
 \details{
-This function builds the complete boolean equation through an iterative substitution algorithm:
+This function builds the complete boolean equation in one pass:
 \itemize{
-\item Starts with the top event's \code{set} expression, which may contain references to other gates
-\item Iteratively replaces each gate name with its corresponding \code{set} boolean expression
-\item Continues until no gate names remain in any expression (only basic events remain)
-\item Returns the fully expanded equation from the top event (first row of the data.frame)
+\item Orders the gates once, children first
+\item Counts how many times the written-out equation would mention a basic event; a gate shared by several parents is written out once per parent, so this count can grow very fast
+\item Above \code{getOption("tidyfault.max_terms", 1e6)}, stops if \code{form = "full"}, or writes the compact form if \code{form = "auto"}
+\item Writes each gate from the finished text of its inputs, and returns the text of the top event (first row of the data.frame)
 }
-The algorithm processes gates in order and handles nested gate structures by repeatedly substituting until convergence. The substitution preserves the boolean operators (\code{*} for AND, \code{+} for OR) and parentheses structure created by \code{curate()}.
+The boolean operators (\code{*} for AND, \code{+} for OR) and parentheses match the \code{set} strings created by \code{curate()}. Gates that refer to each other in a cycle are reported by name.
 }
 \examples{
 
@@ -47,6 +53,14 @@ data("fakeedges")
 gates <- curate(nodes = fakenodes, edges = fakeedges)
 equation <- equate(gates)
 equation
+
+# A gate used twice can be written once, under its name
+shared = data.frame(
+  gate = c("T", "G1", "G2", "G3"),
+  type = c("and", "or", "or", "and"),
+  set = c("(G1 * G2)", "(G3 + A)", "(G3 + B)", "(C * D)"),
+  items = I(list(c("G1", "G2"), c("G3", "A"), c("G3", "B"), c("C", "D"))))
+equate(shared, form = "compact")
 
 # Example downstream use of equate() output
 formula <- formulate(equation)

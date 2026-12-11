@@ -11,7 +11,7 @@
 #'   \item{event}{Name of event. `"T"` means top event (AI agent task failure).
 #'   `"G0"` (id 7, the top event's one gate) and `"G3"` are gates. The basic events are `"AF"` = API failure, `"TO"` = Timeout,
 #'   `"RL"` = Rate limit, and `"CWE"` = Context window exceeded.}
-#'   \item{type}{`factor` classification as "top", "and", "or", or "not" (meaning "not" a gate).}
+#'   \item{type}{`factor` classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree). Before tidyfault 0.2.0 basic events were typed "not"; that type is now the NOT gate.}
 #' }
 #'
 #' @details

@@ -4,40 +4,48 @@
 \alias{concentrate}
 \title{Find the minimal cut sets}
 \usage{
-concentrate(data, method = c("mocus_rcpp", "mocus_r", "mocus_original"))
+concentrate(
+  data,
+  method = c("auto", "bottomup", "bdd", "mocus_rcpp", "mocus_r", "mocus_original"),
+  max_order = NULL
+)
 }
 \arguments{
-\item{data}{(Required) data.frame containing output from \code{curate()}. Expects the gates data.frame with columns \code{gate}, \code{type}, \code{set}, and \code{items}.}
+\item{data}{(Required) data.frame containing output from \code{curate()}. Expects the gates data.frame with columns \code{gate}, \code{type}, \code{class}, and \code{items}, plus \code{k} if the tree has a voting gate.}
 
-\item{method}{(Optional) Character string specifying the minimization algorithm. Default is \code{"mocus_rcpp"}. Supported values are \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}.}
+\item{method}{(Optional) Character string specifying the algorithm. Default is \code{"auto"}, which uses the bottom-up search and, if a gate passes \code{getOption("tidyfault.switch_sets", 1e5)} candidate cut sets, says so in a message and finds them with a binary decision diagram instead. Supported values are \code{"auto"}, \code{"bottomup"}, \code{"bdd"}, \code{"mocus_rcpp"}, \code{"mocus_r"}, and \code{"mocus_original"}. All of them return the same cut sets in the same order. A method you name is never replaced.}
+
+\item{max_order}{(Optional) Whole number. Keep only the cut sets with at most this many events, negated events included. Default is \code{NULL}, which keeps them all.}
 }
 \value{
-A character vector where each element is a minimum cutset represented as a boolean expression (e.g., \code{"A * B"} for events A AND B). Each cutset represents a minimal set of events whose simultaneous occurrence causes system failure.
+A character vector where each element is a minimal cut set, its events joined by \code{*} (e.g., \code{"A*B"} for events A AND B). Each is a minimal set of events whose simultaneous occurrence causes system failure. If \code{max_order} leaves none, the result is \code{character(0)}. In trees with NOT or XOR gates a cut set can also hold negated events (see Details).
 }
 \description{
-This function \emph{concentrates} the boolean equation of a fault tree to find the minimum cutsets in the fault tree. It takes a data.frame outputted by the \code{curate()} function and applies one of the available MOCUS implementations to perform boolean minimization.
+This function \emph{concentrates} a fault tree into its minimal cut sets. A \emph{cut set} is a set of basic events that, if they all occur, cause the top event (system failure). It is \emph{minimal} when no event can be removed from it and the rest still cause the top event. It takes the data.frame outputted by the \code{curate()} function.
 }
 \details{
-This function performs boolean minimization to identify the minimum cutsets (minimal failure paths) in a fault tree using the MOCUS algorithm:
+The methods differ in speed, not in their result:
 \itemize{
-\item \strong{Rcpp MOCUS} (\code{method = "mocus_rcpp"}):
-\itemize{
-\item Uses the Rcpp-backed MOCUS implementation (\code{mocus_rcpp()})
-\item Recommended default for speed on larger trees
+\item \strong{Automatic} (\code{method = "auto"}, the default): runs the bottom-up search. It stops counting at \code{getOption("tidyfault.switch_sets", 1e5)} candidate cut sets in one gate; past that it prints one message and finds the cut sets with a binary decision diagram. Trees with NOT or XOR gates always use the bottom-up search.
+\item \strong{Bottom-up} (\code{method = "bottomup"}): starts at the gates that hold only basic events and works up. Each gate's minimal cut sets are found once, from its children's, and reused wherever that gate appears. Use it for trees with shared gates and repeated events, which the top-down search may never finish.
+\item \strong{Decision diagram} (\code{method = "bdd"}): builds a binary decision diagram of the tree, a table that holds the top event as a chain of yes-or-no choices about each basic event, and reads the minimal cut sets from it (Rauzy, 1993). It counts them before listing them, so it can say how many there are when they are too many to list. It reads trees without NOT and XOR gates.
+\item \strong{MOCUS in C++} (\code{method = "mocus_rcpp"}): MOCUS, the Method of Obtaining Cut Sets, works from the top event down. It replaces each gate by its children until only basic events are left. This is the compiled version, \code{mocus_rcpp()}.
+\item \strong{MOCUS in R} (\code{method = "mocus_r"}): the same search in R, \code{mocus_r()}, for when compiled code is unavailable.
+\item \strong{Original MOCUS} (\code{method = "mocus_original"}): the first version of the package's search, kept for comparison.
 }
-\item \strong{Pure-R fast MOCUS} (\code{method = "mocus_r"}):
-\itemize{
-\item Uses the optimized pure-R implementation (\code{mocus_r()})
-\item Useful when compiled code is unavailable
-}
-\item \strong{Original MOCUS} (\code{method = "mocus_original"}):
-\itemize{
-\item Uses the original MOCUS implementation (\code{mocus()} with \code{method = "mocus_original"}) to generate all cutsets
-\item Returns the cutsets as character strings
-}
-}
-Every method then minimizes the MOCUS products by absorption: duplicate cutsets and any cutset containing another cutset are dropped. Cutsets are ordered fewest events first, then by the sorted position of their events.
-Minimum cutsets represent the smallest combinations of basic events that can cause the top event (system failure) to occur.
+Every method drops duplicate cut sets and any cut set that contains another (absorption). Cut sets are ordered fewest events first, then by the sorted position of their events.
+
+\strong{Voting gates and house events.} For every method these are first rewritten as AND and OR gates. A voting gate needs at least \code{k} of its inputs; a house event is a condition fixed on or off. The result is the list of minimal cut sets, as for any other tree.
+
+\strong{NOT and XOR gates.} With these, the top event can depend on something \emph{not} happening. A cut set can then hold a negated event, written \code{!A}: \code{"A*!B"} means that A happens and B does not. The list is correct, since the top event happens exactly when at least one of its cut sets does, but a shorter list may exist. \code{concentrate()} says so in a message. A negated event counts as an event in \code{max_order}.
+
+If the top event always happens or can never happen, the result is \code{character(0)} and a message says which.
+
+\strong{Large trees.} A big tree can have millions of minimal cut sets, and nearly all of them need many failures at once, so they add little to the risk. \code{max_order = 4} lists only those with at most four events. The bottom-up method drops larger sets at every gate, so this is also much faster, and the sets it returns are exactly the ones of that size in the full result. The MOCUS methods find every cut set first and then filter.
+
+The bottom-up method stops with an error when one gate would produce more than \code{getOption("tidyfault.max_sets", 2e7)} candidate cut sets. Set \code{max_order}, or raise that option if the computer has the memory.
+
+The decision diagram stops with an error when it passes \code{getOption("tidyfault.max_nodes", 2e7)} rows (about 0.5 GB), and when the tree has more than \code{getOption("tidyfault.max_sets", 2e7)} minimal cut sets to list; its message gives their number. \code{count_cutsets()} counts them without listing them.
 }
 \examples{
 # Load dependencies
@@ -48,16 +56,35 @@ library(tidyfault)
 data("fakenodes")
 data("fakeedges")
 
-# Extract minimum cutset from fault tree data
-formula <- curate(nodes = fakenodes, edges = fakeedges) \%>\%
+# Find the minimal cut sets of a fault tree
+gates <- curate(nodes = fakenodes, edges = fakeedges)
+concentrate(gates)
+
+# Only the cut sets with at most two events
+concentrate(gates, max_order = 2)
+
+# Name a method; "auto" would choose by itself
+concentrate(gates, method = "bdd")
+
+# A voting gate: the system fails when at least 2 of its 3 pumps fail
+tibble(
+  gate = c("System fails", "Pumps"),
+  type = c("top", "vote"),
+  class = c("top", "gate"),
+  k = c(NA, 2),
+  items = list("Pumps", c("P1", "P2", "P3"))) \%>\%
+  concentrate()
+
+# Summarize them
+formula <- gates \%>\%
    equate() \%>\%
    formulate()
-curate(nodes = fakenodes, edges = fakeedges) \%>\%
-   concentrate(method = "mocus_rcpp") \%>\%
-   tabulate(formula = formula, method = "mocus_rcpp")
+gates \%>\%
+   concentrate() \%>\%
+   tabulate(formula = formula)
 }
 \seealso{
-\code{\link{curate}} for preparing gate data for MOCUS method, \code{\link{mocus_rcpp}}, \code{\link{mocus_r}}, and \code{\link{mocus}} for MOCUS implementations, \code{\link{tabulate}} for analyzing and summarizing minimum cutsets
+\code{\link{curate}} for preparing gate data, \code{\link{mocus_rcpp}}, \code{\link{mocus_r}}, and \code{\link{mocus}} for MOCUS implementations, \code{\link{tabulate}} for analyzing and summarizing minimal cut sets
 }
 \keyword{cutset}
 \keyword{fault}

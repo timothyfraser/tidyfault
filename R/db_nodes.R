@@ -13,7 +13,7 @@
 #'   `"G0"`, `"G1"`, etc. mean gates; `"G0"` (id 14) is the top event's one gate. `"DC"` = Data corruption, `"AF"` = Access failure,
 #'   `"SF"` = Storage failure, `"BF"` = Backup failure, `"NF"` = Network failure,
 #'   `"AUF"` = Authentication failure, `"HF"` = Hardware failure, `"MF"` = Monitoring failure.}
-#'   \item{type}{`factor` classification as "top", "and", "or", or "not" (meaning "not" a gate).}
+#'   \item{type}{`factor` classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree). Before tidyfault 0.2.0 basic events were typed "not"; that type is now the NOT gate.}
 #' }
 #'
 #' @details

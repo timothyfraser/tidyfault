@@ -66,6 +66,23 @@ plot(
 
 ---
 
+## Other gate shapes
+
+Voting, NOT, XOR gates and house events have their own shapes: a hexagon for a voting gate, a triangle with a small circle at its tip for NOT, an OR shape with a second curve for XOR, and a five-sided house for a house event. The [gate types](https://tidyfault.netlify.app/articles/gate-types) vignette draws a tree with a voting gate and a house event.
+
+```{r}
+vote_nodes <- data.frame(
+  id = 1:5,
+  event = c("T", "G1", "P1", "P2", "P3"),
+  type = c("top", "vote", "basic", "basic", "basic"),
+  k = c(NA, 2, NA, NA, NA)
+)
+vote_edges <- data.frame(from = c(1, 2, 2, 2), to = c(2, 3, 4, 5))
+plot(illustrate(vote_nodes, vote_edges, type = "all"))
+```
+
+---
+
 ## Workflow tip
 
 Typical order:
@@ -81,4 +98,4 @@ Typical order:
 |-------|----------|
 | Layout and geometry | [`illustrate()`](https://tidyfault.netlify.app/reference/illustrate.html) |
 | ggplot wrapper | [`plot()`](https://tidyfault.netlify.app/reference/plot.html) |
-| Gate drawing primitives | [`gate_and()`](https://tidyfault.netlify.app/reference/gate_and.html), [`gate_or()`](https://tidyfault.netlify.app/reference/gate_or.html), [`gate_top()`](https://tidyfault.netlify.app/reference/gate_top.html), [`get_gate()`](https://tidyfault.netlify.app/reference/get_gate.html) |
+| Gate drawing primitives | [`gate_and()`](https://tidyfault.netlify.app/reference/gate_and.html), [`gate_or()`](https://tidyfault.netlify.app/reference/gate_or.html), [`gate_top()`](https://tidyfault.netlify.app/reference/gate_top.html), [`gate_not()`](https://tidyfault.netlify.app/reference/gate_not.html), [`gate_xor()`](https://tidyfault.netlify.app/reference/gate_xor.html), [`gate_vote()`](https://tidyfault.netlify.app/reference/gate_vote.html), [`gate_house()`](https://tidyfault.netlify.app/reference/gate_house.html), [`get_gate()`](https://tidyfault.netlify.app/reference/get_gate.html) |

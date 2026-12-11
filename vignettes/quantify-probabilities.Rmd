@@ -19,7 +19,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-With `prob = TRUE`, [`quantify()`](https://tidyfault.netlify.app/reference/quantify.html) treats each column as a **failure probability** for that basic event and returns the **top-event probability** for each row (assuming independence in the fast implementation).
+With `prob = TRUE`, [`quantify()`](https://tidyfault.netlify.app/reference/quantify.html) treats each column as a **failure probability** for that basic event and returns the **top-event probability** for each row, assuming events fail independently.
 
 This vignette shows:
 

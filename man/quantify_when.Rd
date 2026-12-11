@@ -23,7 +23,10 @@ basic event.}
 
 \item{data}{(Required) One row of failure rates (events per hour, by
 default), one column per basic event of \code{f}: a one-row data frame or
-tibble, or a named numeric vector. Extra columns are ignored.}
+tibble, or a named numeric vector. Extra columns are ignored. Or an event
+table, one row per basic event, with columns \code{event}, \code{dist},
+\code{p1} and \code{p2}; see \code{\link{quantify_ci}} for the
+distributions. An event table needs \code{time}, which here has a default.}
 
 \item{...}{(Required) One or more named scenarios. Each is a named numeric
 vector of multipliers, \code{c(event = factor)}, such as
@@ -73,12 +76,18 @@ removes 90\\% of a component's failures), and follows the probability of the
 top event over time for every scenario, with an uncertainty interval.
 }
 \details{
-Multipliers are applied to the rates; each scenario's rates then
-become probabilities of failing by each time, \code{pexp(time, rate)}, and
-go through \code{quantify(f, prob = TRUE)} in one call. With
-\code{ci = TRUE}, every scenario and every time shares the \emph{same}
-random draws (common random numbers; see \code{\link{quantify_ci}}), so
-the gaps between the scenarios come from the fixes, not from noise.
+A multiplier is a rate factor. For an exponential event it
+multiplies the failure rate, as before. For a Weibull, lognormal or normal
+event it divides the life by the same number, so a multiplier of 0.1 always
+means the event fails ten times more slowly; a multiplier of 0 means it
+never fails. Time is never changed. Each scenario's parameters then give a
+probability of failing by each \code{time}, and the top event is evaluated
+by \code{quantify(f, prob = TRUE)}. With \code{ci = TRUE}, every scenario
+and every time shares the \emph{same} random draws (common random
+numbers; see \code{\link{quantify_ci}}, which also describes the three
+layers of uncertainty and their limits), so the gaps between the scenarios
+come from the fixes, not from noise. Large runs are evaluated in blocks of
+rows, which never changes the numbers.
 }
 \examples{
 library(dplyr)

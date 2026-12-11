@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Fault tree analysis with tidy data. Represent a fault tree as two tables, one of nodes (the top event, gates and basic events) and one of edges, so the whole workflow stays in ordinary data frames. Derive the Boolean equation of the top event, enumerate the truth table, and find minimal cut sets with the Method of Obtaining Cut Sets (MOCUS) algorithm of Fussell and Vesely (1972), implemented in 'R' and, by default, in C++ through 'Rcpp'. Evaluate thousands of binary or probabilistic scenarios in one vectorized call, put uncertainty intervals around the top-event probability, follow it over time, and rank which component fix lowers it most. Lay out and draw the tree with 'tidygraph', 'igraph' and 'ggplot2'. Methods follow the "Fault Tree Handbook" of Vesely, Goldberg, Roberts and Haasl (1981) \url{https://www.nrc.gov/docs/ML1007/ML100780465.pdf}. A 'Python' port with the same functions ships in the same repository.
+Fault tree analysis with tidy data. Represent a fault tree as two tables, one of nodes (the top event, gates and basic events) and one of edges, so the whole workflow stays in ordinary data frames. Trees can hold AND, OR, NOT, XOR and voting gates and house events. Derive the Boolean equation of the top event, compute its exact probability, and find minimal cut sets bottom-up in C++ through 'Rcpp' or with the Method of Obtaining Cut Sets (MOCUS) of Fussell and Vesely (1972). A very large tree moves, with a message, to a binary decision diagram. Evaluate thousands of binary or probabilistic scenarios in one vectorized call, give each basic event its own life distribution, put uncertainty intervals around the top-event probability, follow it over time, and rank which component matters most. Lay out and draw the tree with 'tidygraph', 'igraph' and 'ggplot2'. Methods follow the "Fault Tree Handbook" of Vesely, Goldberg, Roberts and Haasl (1981) \url{https://www.nrc.gov/docs/ML1007/ML100780465.pdf}. A 'Python' port with the same functions ships in the same repository.
 }
 \seealso{
 Useful links:
@@ -24,7 +24,6 @@ Useful links:
 
 Authors:
 \itemize{
-  \item Timothy Fraser \email{tmf77@cornell.edu} (\href{https://orcid.org/0000-0002-4509-0244}{ORCID}) [copyright holder]
   \item Jingyao Tong \email{jingyaotong6@gmail.com} (\href{https://orcid.org/0009-0009-6147-756X}{ORCID}) [copyright holder]
 }
 

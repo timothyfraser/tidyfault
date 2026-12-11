@@ -14,7 +14,7 @@ A data frame with 14 rows and 3 columns:
 \code{"G0"}, \code{"G1"}, etc. mean gates; \code{"G0"} (id 14) is the top event's one gate. \code{"DC"} = Data corruption, \code{"AF"} = Access failure,
 \code{"SF"} = Storage failure, \code{"BF"} = Backup failure, \code{"NF"} = Network failure,
 \code{"AUF"} = Authentication failure, \code{"HF"} = Hardware failure, \code{"MF"} = Monitoring failure.}
-\item{type}{\code{factor} classification as "top", "and", "or", or "not" (meaning "not" a gate).}
+\item{type}{\code{factor} classification as "top", "and", "or", or "basic" (a basic event, the leaf of the tree). Before tidyfault 0.2.0 basic events were typed "not"; that type is now the NOT gate.}
 }
 }
 }
