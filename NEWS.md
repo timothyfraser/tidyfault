@@ -1,6 +1,6 @@
 # tidyfault 0.2.1
 
-* The tests no longer overflow an integer on purpose, which CRAN's sanitizer check (M1-SAN) reported as undefined behavior.
+* The tests no longer overflow an integer on purpose, which the M1-SAN sanitizer check on CRAN reported as undefined behavior.
 
 * `quantify()` with `fast = TRUE` (`quantify_binary_fast()`) on a function not made by `formulate()` now counts in doubles, as the other paths already did, so a tree whose count passes 2^31 gives the right outcome instead of NA.
 
