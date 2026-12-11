@@ -1,10 +1,11 @@
 Package: tidyfault
-Version: 0.1.0.9000
+Version: 0.2.0
 Depends: R (>= 4.1)
 Imports: dplyr, ggplot2, graphics, igraph, methods, purrr, Rcpp, rlang,
         scales, stats, stringr, tibble, tidyr, tidygraph
 LinkingTo: Rcpp
-Suggests: ggraph, knitr, rmarkdown, spelling, testthat (>= 3.0.0)
+Suggests: ggraph, knitr, rmarkdown, spelling, testthat (>= 3.0.0),
+        withr
 License: GPL-3
-MD5sum: 63d081c602fca181c99f18fa130235c6
+MD5sum: 18d0349c6cef2479923d0c38af2764bd
 NeedsCompilation: yes
