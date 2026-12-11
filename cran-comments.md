@@ -30,12 +30,25 @@ that forces the fallback with `options(expressions = 300)`.
 
 ## Test environments
 
-All on the submitted tarball, 2026-12-11:
+All on 2026-12-11, on the submitted source (commit d7e193f):
 
-* local: Windows 11 x64, R 4.5.2, `R CMD check --as-cran` with
-  `_R_CHECK_CRAN_INCOMING_REMOTE_=true`: Status: OK apart from the note above.
-  The full local test suite gives [ FAIL 0 | WARN 0 | SKIP 1 | PASS 7211 ].
-* R-hub clang-ubsan and clang-asan: RUN_PENDING
+* local: Windows 11 x64, R 4.5.2, `R CMD check --as-cran` on the tarball with
+  `_R_CHECK_CRAN_INCOMING_REMOTE_=true`: Status: 1 NOTE (the one above).
+  Tests: [ FAIL 0 | WARN 0 | SKIP 8 | PASS 6706 ]. With `--run-donttest` (on the
+  previous commit, which differs only in NEWS.md): the same.
+* GitHub Actions (R-CMD-check run 48878210012): ubuntu-latest with R-devel,
+  R-release and R-oldrel-1; macos-latest and windows-latest with R-release:
+  all Status: OK.
+* Linux, small C stacks (GitHub Actions run 48878086764), 0.2.0 against 0.2.1:
+  on R 4.3.3 with `ulimit -s 8192`, 0.2.0 fails one 500-gate test with "C stack
+  usage is too close to the limit" and 0.2.1 passes; on R-release the full
+  suite at `ulimit -s 2730` and the deep-tree tests at `ulimit -s 1536` fail
+  twice in 0.2.0 and pass in 0.2.1.
+* Sanitizers (GitHub Actions run 48882150329): R-devel built with clang
+  ASan+UBSan, R itself instrumented (wch1/r-debug, RDcsan). On 0.2.0 the tests
+  print the same "signed integer overflow: 1073741824 * 4" from
+  R_integer_times; on 0.2.1 the full suite prints no runtime error and no
+  AddressSanitizer report, [ FAIL 0 | WARN 0 | SKIP 8 | PASS 6706 ].
 
 ## Reverse dependencies
 
