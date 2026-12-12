@@ -182,3 +182,89 @@ test_that("a chain of 500 gates of every type works in quantify()", {
   }
   for (i in 1:3) expect_identical(quantify(f, x), want)
 })
+
+test_that("eval_logical_walk() needs no C stack and agrees with eval_logical()", {
+  walk <- tidyfault:::eval_logical_walk
+  ev <- tidyfault:::eval_logical
+  set.seed(3)
+  logical_args <- function(f, n = 20) {
+    nm <- names(formals(f))
+    out <- lapply(stats::setNames(nm, nm), function(i) sample(c(TRUE, FALSE), n, replace = TRUE))
+    out[[nm[1]]][1] <- NA
+    out
+  }
+
+  f <- tree_f(chain_tree(500))
+  x <- logical_args(f)
+  want <- x[["E501"]]
+  for (i in 500:1) want <- if (i %% 2 == 1) x[[paste0("E", i)]] & want else x[[paste0("E", i)]] | want
+  expect_identical(walk(f, x), want)
+  expect_identical(ev(f, x), want)
+
+  types <- c("and", "not", "vote", "or", "xor")
+  f <- tree_f(chain_tree(500, types))
+  x <- logical_args(f)
+  want <- x[["E501"]]
+  for (i in 500:1) {
+    own <- x[[paste0("E", i)]]
+    want <- switch(rep_len(types, 500)[i], and = own & want, or = , vote = own | want,
+                   not = !want, xor = own != want)
+  }
+  expect_identical(walk(f, x), want)
+  expect_identical(ev(f, x), want)
+
+  trees <- list(
+    db = list(db_nodes, db_edges), ai = list(ai_nodes, ai_edges),
+    breach = list(breach_nodes, breach_edges), security = list(security_nodes, security_edges),
+    it_security = list(it_security_nodes, it_security_edges), fake = list(fakenodes, fakeedges)
+  )
+  for (nm in names(trees)) {
+    f <- formulate(equate(curate(trees[[nm]][[1]], trees[[nm]][[2]])))
+    x <- logical_args(f, 50)
+    expect_identical(walk(f, x), ev(f, x), info = nm)
+    expect_identical(walk(f, lapply(x, as.numeric)), ev(f, lapply(x, as.numeric)), info = nm)
+  }
+})
+
+test_that("eval_logical_walk() keeps the meaning of a small body", {
+  walk <- tidyfault:::eval_logical_walk
+  f <- formulate("not(P) * xor(Q, R) + vote(2, P, Q, R) + 0")
+  x <- list(P = c(TRUE, FALSE, NA), Q = c(TRUE, TRUE, FALSE), R = c(FALSE, TRUE, TRUE))
+  expect_identical(walk(f, x), tidyfault:::eval_logical(f, x))
+  expect_error(walk(f, x[1:2]), "not found")
+  expect_identical(walk(formulate("A"), list(A = c(TRUE, NA))), c(TRUE, NA))
+})
+
+test_that("eval_logical() falls back to the walk when eval() nests too deeply", {
+  skip_if_not_installed("withr")
+  ev <- tidyfault:::eval_logical
+  # eval() needs more than 500 nested evaluations for 500 gates; the walk and
+  # testthat's own frames fit under 150, so 300 leaves room both ways
+  limit <- 300L
+  set.seed(4)
+  for (types in list(c("and", "or"), c("and", "not", "vote", "or", "xor"))) {
+    f <- tree_f(chain_tree(500, types))
+    nm <- names(formals(f))
+    x <- lapply(stats::setNames(nm, nm), function(i) sample(c(TRUE, FALSE), 20, replace = TRUE))
+    want <- x[["E501"]]
+    for (i in 500:1) {
+      own <- x[[paste0("E", i)]]
+      want <- switch(rep_len(types, 500)[i], and = own & want, or = , vote = own | want,
+                     not = !want, xor = own != want)
+    }
+    withr::with_options(list(expressions = limit), {
+      # eval() alone must fail here. Not expect_error(), whose own handler overflows
+      # again, and not the message, which is translated in other languages
+      plain <- tryCatch(
+        {
+          eval(body(f), list2env(x, parent = tidyfault:::logical_ops()))
+          "no error"
+        },
+        error = function(e) "error"
+      )
+      expect_identical(plain, "error")
+      expect_silent(got <- ev(f, x))
+    })
+    expect_identical(got, want)
+  }
+})

@@ -1,3 +1,11 @@
+# tidyfault 0.2.1
+
+* The tests no longer overflow an integer on purpose, which the M1-SAN sanitizer check on CRAN reported as undefined behavior.
+
+* `quantify()` with `fast = TRUE` (`quantify_binary_fast()`) on a function not made by `formulate()` now counts in doubles, as the other paths already did, so a tree whose count passes 2^31 gives the right outcome instead of NA.
+
+* `quantify()` no longer stops with "C stack usage is too close to the limit" on trees hundreds of gates deep when R has a small C stack, as R 4.3 on Linux did for a chain of 500 gates at the default 8 MB. When evaluating the tree runs out of stack, the tree is evaluated again with an explicit stack, which gives the same result at no cost to ordinary trees.
+
 # tidyfault 0.2.0
 
 ## Trees

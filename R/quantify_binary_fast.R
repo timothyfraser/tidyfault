@@ -45,7 +45,8 @@ quantify_binary_fast = function(f, newdata) {
       out[rowSums(is.na(X)) > 0L] = NA
       return(out)
     }
-    X = matrix(as.integer(as.logical(X)), nrow = nrow(X), ncol = ncol(X))
+    # Doubles, not integers: a count past 2^31 would overflow an integer
+    X = matrix(as.numeric(as.logical(X)), nrow = nrow(X), ncol = ncol(X))
     args = as.list(as.data.frame(X, stringsAsFactors = FALSE))
     names(args) = fargs
     # One outcome per row, also when the tree has only house events
@@ -69,7 +70,8 @@ quantify_binary_fast = function(f, newdata) {
       if (anyNA(unlist(args))) out = rep_len(NA, length(out))
       return(out)
     }
-    args = lapply(newdata[fargs], function(x) as.integer(as.logical(x)))
+    # Doubles, not integers, as above
+    args = lapply(newdata[fargs], function(x) as.numeric(as.logical(x)))
     as.logical(do.call(f, args) >= 1)
   }
 }
