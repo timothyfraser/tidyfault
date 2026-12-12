@@ -1,5 +1,5 @@
 Package: tidyfault
-Version: 0.2.0
+Version: 0.2.1
 Depends: R (>= 4.1)
 Imports: dplyr, ggplot2, graphics, igraph, methods, purrr, Rcpp, rlang,
         scales, stats, stringr, tibble, tidyr, tidygraph
@@ -7,5 +7,5 @@ LinkingTo: Rcpp
 Suggests: ggraph, knitr, rmarkdown, spelling, testthat (>= 3.0.0),
         withr
 License: GPL-3
-MD5sum: 18d0349c6cef2479923d0c38af2764bd
+MD5sum: 4a506f7aabfcda38eefa4a81164d9373
 NeedsCompilation: yes
